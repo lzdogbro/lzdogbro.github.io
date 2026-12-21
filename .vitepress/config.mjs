@@ -51,18 +51,34 @@ const head = [
 
 const zhNav = [
   { text: '关于我', link: '/about' },
+  { text: '菠萝编程', link: 'https://buruoketang.cn' },
+  {
+    text: '产品',
+    items: [
+      { text: '💻 菠萝 OJ', link: 'https://oj.lzdogbro.top' },
+      { text: '⌨️ 菠萝打字', link: 'https://type.lzdogbro.top' },
+      { text: '🤖 菠萝 AI 助教', link: 'https://stuai.lzdogbro.top' },
+      { text: '📚 菠萝课堂', link: 'https://lesson.lzdogbro.top' },
+    ],
+  },
   { text: '业余无线电', link: '/radio' },
   { text: '关于乡愁', link: '/food' },
-  { text: 'JXXOJ', link: '/jxxoj' },
-  { text: '打字游戏', link: '/typegame' },
 ]
 
 const enNav = [
   { text: 'About', link: '/en/about' },
+  { text: 'Pineapple Coding', link: 'https://buruoketang.cn' },
+  {
+    text: 'Products',
+    items: [
+      { text: '💻 Pineapple OJ', link: 'https://oj.lzdogbro.top' },
+      { text: '⌨️ Pineapple Typing', link: 'https://type.lzdogbro.top' },
+      { text: '🤖 Pineapple AI Assistant', link: 'https://stuai.lzdogbro.top' },
+      { text: '📚 Pineapple Classroom', link: 'https://lesson.lzdogbro.top' },
+    ],
+  },
   { text: 'Ham Radio', link: '/en/radio' },
   { text: 'Nostalgia', link: '/en/food' },
-  { text: 'JXXOJ', link: '/en/jxxoj' },
-  { text: 'Typing Game', link: '/en/typegame' },
 ]
 
 const jaNav = [

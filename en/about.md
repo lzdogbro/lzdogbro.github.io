@@ -1,6 +1,65 @@
-# About Me
+# Zhao Ning · Resume
+
+**Zhao Ning** (online: Lanzhou Doggo / lzdogbro)
+Independent Programming Teacher · Full-stack Developer · Amateur Radio Operator (BG9JOI)
+Based in Pingchuan, Baiyin, Gansu
+
+## Profile
+
+I'm a kids' programming teacher, teaching children to build worlds with code. From August 2025 to December 2026 I taught at a kids' programming institution in Hangzhou for 16 months, where I built the C++ curriculum from scratch. At the end of 2026 I returned to my hometown, Pingchuan, Baiyin, Gansu, to work as an independent programming teacher.
+
+In my spare time I do full-stack development: I have built an online judge, a courseware system, a typing game and an AI assistant for teaching — from backend to frontend, from server to judge sandbox.
+
+## Teaching Experience
+
+### Aug 2025 – Dec 2026 — Kids' programming institution in Hangzhou · Programming Teacher
+
+- Built the C++ curriculum from scratch: syllabus, handouts, lesson plans, problem bank and online practice, end to end.
+- Taught the C++ competition class (6 students) and prepared them for the CSP-J.
+- Regular classes: Python for beginners, C++ for beginners; teaching from Grade 3, no block-based coding.
+
+### Teaching Results
+
+- **2026 CSP-J preliminary round**: 2 first prizes and 1 second prize among the 6 students in my C++ competition class.
+
+## Teaching Approach
+
+- **Grades**: 3rd to 8th grade, taking students from "can't type, can't read a problem" to writing runnable programs independently.
+- **Class rhythm**: 10 minutes of lecture, then hands-on work; mistakes are judged and fixed on the spot.
+- **Parent communication**: focus on what the child can build; no promises about scores or passing.
+
+## Technical & Curriculum
+
+- Backend: Java / Spring Boot, Go, Python
+- Frontend: Vue, React
+- Built an online judge problem bank: 200+ original problems, online mock contests, leaderboards.
+- Built a courseware system organized around "every lesson produces something demonstrable".
+- Familiar with the CSP-J/S format.
+
+## Projects
+
+- [Pineapple OJ Online Judge](/en/broj) — [oj.lzdogbro.top](https://oj.lzdogbro.top)
+- [Pineapple Typing Game](/en/typegame) — [type.lzdogbro.top](https://type.lzdogbro.top)
+- Pineapple AI Assistant — [stuai.lzdogbro.top](https://stuai.lzdogbro.top)
+- Pineapple Classroom — [lesson.lzdogbro.top](https://lesson.lzdogbro.top)
+- Pineapple Coding — [buruoketang.cn](https://buruoketang.cn)
+
+## Amateur Radio
+
+Callsign **BG9JOI**, member of the Baiyin Amateur Radio Association and the Hangzhou Radio Association. See [Ham Radio](/en/radio).
+
+## Contact
+
+- GitHub: [github.com/lzdogbro](https://github.com/lzdogbro)
+- QRZ: [qrz.com/db/BG9JOI](https://www.qrz.com/db/BG9JOI)
+- A full resume and contact details are available on request.
+
+---
 
 ## Hometown: Pingchuan
+
+<details>
+<summary>Expand: history and culture of Pingchuan</summary>
 
 I come from **Pingchuan District, Baiyin City, Gansu Province** — the little mining town that once belonged to Jingyuan.
 
@@ -38,10 +97,4 @@ The district is home to a Ceramics Town (a national 3A-level scenic area), Yello
 
 ![Pingchuan](https://www.bypc.gov.cn/upfiles/cms/20210417/1606099790198173.jpg)
 
-## Present: Hangzhou
-
-Today I live in Hangzhou and teach programming to children, teaching kids to build worlds with code.
-
-Most of my spare time goes into tinkering with programming. The AI era has arrived, and there is far too much interesting stuff waiting to be explored. From the Loess Plateau to the water towns of Jiangnan, from a miner's kid to a programming teacher — the coordinates change, but the urge to tinker never does.
-
-> More content coming soon...
+</details>

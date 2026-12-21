@@ -8,7 +8,7 @@
 
 - **ITU zone**: 43
 - **CQ zone**: 23
-- **QTH**: Baiyin, Gansu / Hangzhou, Zhejiang
+- **QTH**: Baiyin, Gansu
 
 I am a member of the Baiyin Amateur Radio Association and have taken part in maintaining the association's repeaters many times. What the radio waves connect is not just signals, but a group of interesting people.
 
