@@ -9,12 +9,18 @@ hero:
     - theme: brand
       text: 🎆 Firecracker Battle
       link: /baozhu/
+      target: _blank
+      rel: noopener
     - theme: brand
       text: 🧧 Nian Monster Defense
       link: /nianshou/
+      target: _blank
+      rel: noopener
     - theme: brand
       text: 🐸 Lai Gua Tosses Stone Eggs
       link: /lai-gua/
+      target: _blank
+      rel: noopener
     - theme: alt
       text: GitHub
       link: https://github.com/lzdogbro

@@ -9,12 +9,18 @@ hero:
     - theme: brand
       text: 🎆 爆竹大作战
       link: /baozhu/
+      target: _blank
+      rel: noopener
     - theme: brand
       text: 🧧 打年兽
       link: /nianshou/
+      target: _blank
+      rel: noopener
     - theme: brand
       text: 🐸 赖呱吐石蛋
       link: /lai-gua/
+      target: _blank
+      rel: noopener
     - theme: alt
       text: GitHub
       link: https://github.com/lzdogbro
