@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>赖呱吐石蛋 · 双人祖玛小游戏</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: #071a22;
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    color: #fff; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+  }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #hud {
+    position: fixed; top: 0; left: 0; right: 0; padding: 12px 18px;
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+    pointer-events: none; z-index: 10;
+  }
+  .hud-left { display: flex; flex-direction: column; gap: 6px; }
+  .hud-title { font-size: 18px; font-weight: 800; letter-spacing: 1px; text-shadow: 0 2px 8px rgba(0,0,0,.5); }
+  #backLink { pointer-events: auto; color: rgba(255,255,255,.75); font-size: 13px; text-decoration: none; }
+  #backLink:hover { color: #fff; text-decoration: underline; }
+  .hud-scores { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+  .pcard {
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(0,0,0,.38); border: 1px solid rgba(255,255,255,.16);
+    border-radius: 999px; padding: 6px 14px; font-size: 13px; backdrop-filter: blur(6px);
+  }
+  .pcard.bound { border-color: rgba(255,255,255,.45); background: rgba(0,0,0,.52); }
+  .pname { color: #ffd76e; font-weight: 700; }
+  .pstate { color: rgba(255,255,255,.72); }
+  .ppts { font-weight: 800; font-size: 15px; min-width: 28px; text-align: right; }
+  #footer {
+    position: fixed; bottom: 10px; left: 0; right: 0; text-align: center;
+    font-size: 13px; color: rgba(255,255,255,.72); letter-spacing: 3px;
+    pointer-events: none; z-index: 10; text-shadow: 0 1px 6px rgba(0,0,0,.6);
+  }
+  .overlay {
+    position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
+    background: rgba(4,14,20,.58); backdrop-filter: blur(4px); padding: 20px;
+  }
+  .overlay.hidden { display: none; }
+  .panel {
+    max-width: 640px; width: 100%; max-height: 90vh; overflow: auto;
+    background: linear-gradient(180deg, rgba(20,46,54,.96), rgba(12,30,38,.96));
+    border: 2px solid rgba(255,215,110,.45); border-radius: 22px; padding: 28px 30px;
+    text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,.5);
+  }
+  .panel h1 { margin: 0 0 8px; font-size: 34px; letter-spacing: 2px; color: #ffe9a8; }
+  .tagline { margin: 0 0 16px; color: rgba(255,255,255,.78); font-size: 14px; }
+  .rules { list-style: none; padding: 0; margin: 0 0 16px; display: flex; flex-direction: column; gap: 10px; text-align: left; font-size: 14px; line-height: 1.6; color: rgba(255,255,255,.92); }
+  .rules li { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 9px 14px; }
+  kbd {
+    display: inline-block; padding: 1px 7px; border-radius: 6px;
+    background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.25);
+    font-size: 12px; font-family: inherit;
+  }
+  .hint { margin: 12px 0 0; color: #ffd76e; font-size: 14px; font-weight: 600; }
+  .scores { font-size: 16px; margin: 10px 0 4px; }
+  .btn {
+    margin-top: 18px; padding: 10px 30px; font-size: 16px; font-weight: 700;
+    color: #1c2b13; background: linear-gradient(180deg, #ffe07a, #f5c518);
+    border: 0; border-radius: 999px; cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0,0,0,.35); font-family: inherit;
+  }
+  .btn:hover { filter: brightness(1.06); }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="hud-left">
+    <div class="hud-title">🐸 赖呱吐石蛋</div>
+    <a id="backLink" href="/">← 返回个人主页</a>
+  </div>
+  <div class="hud-scores">
+    <div class="pcard" id="p1card"><span class="pname">玩家 1</span><span class="pstate">未绑定</span><span class="ppts">0</span></div>
+    <div class="pcard" id="p2card"><span class="pname">玩家 2</span><span class="pstate">未绑定</span><span class="ppts">0</span></div>
+  </div>
+</div>
+
+<div id="overlay" class="overlay"></div>
+<footer id="footer">赵宁开发</footer>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- 基本参数 ----------
+  const VW = 1280, VH = 800;
+  const R = 17, D = R * 2;
+  const FROG_R = 26;
+  const SPEED = 32;        // 石蛋链前进速度（虚拟像素/秒）
+  const CATCH = 320;       // 断裂后后段追赶速度
+  const SHOT_SPEED = 1000; // 发射速度
+
+  const COLORS = [
+    { main: '#e74c3c', light: '#ff9a8c', dark: '#9e2418' },
+    { main: '#f5c518', light: '#ffe98a', dark: '#a37d00' },
+    { main: '#35c46f', light: '#8cf0b3', dark: '#157a3e' },
+    { main: '#3aa0e8', light: '#93d4ff', dark: '#165f8f' },
+    { main: '#a55ed6', light: '#d7a9f5', dark: '#613087' }
+  ];
+
+  // ---------- 轨道（Catmull-Rom 平滑曲线）----------
+  const CTRL = [
+    [70, 140], [280, 70], [520, 130], [760, 70], [1010, 130],
+    [1150, 300], [980, 420], [700, 340], [470, 400], [250, 500],
+    [380, 620], [640, 580], [900, 640], [1120, 560]
+  ];
+
+  const path = (() => {
+    const pts = [];
+    const SEG = 24;
+    const cp = CTRL.map(([x, y]) => ({ x, y }));
+    for (let i = 0; i < cp.length - 1; i++) {
+      const p0 = cp[Math.max(i - 1, 0)], p1 = cp[i], p2 = cp[i + 1], p3 = cp[Math.min(i + 2, cp.length - 1)];
+      for (let j = 0; j < SEG; j++) {
+        const t = j / SEG, t2 = t * t, t3 = t2 * t;
+        pts.push({
+          x: 0.5 * (2 * p1.x + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+          y: 0.5 * (2 * p1.y + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3)
+        });
+      }
+    }
+    pts.push({ x: cp[cp.length - 1].x, y: cp[cp.length - 1].y });
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+    const total = cum[cum.length - 1];
+    function at(dist) {
+      if (dist <= 0) {
+        const a = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
+        return { x: pts[0].x, y: pts[0].y, angle: a };
+      }
+      if (dist >= total) {
+        const n = pts.length;
+        const a = Math.atan2(pts[n - 1].y - pts[n - 2].y, pts[n - 1].x - pts[n - 2].x);
+        return { x: pts[n - 1].x, y: pts[n - 1].y, angle: a };
+      }
+      let lo = 0, hi = cum.length - 1;
+      while (lo + 1 < hi) { const mid = (lo + hi) >> 1; if (cum[mid] <= dist) lo = mid; else hi = mid; }
+      const segLen = cum[hi] - cum[lo] || 1;
+      const t = (dist - cum[lo]) / segLen;
+      return {
+        x: pts[lo].x + (pts[hi].x - pts[lo].x) * t,
+        y: pts[lo].y + (pts[hi].y - pts[lo].y) * t,
+        angle: Math.atan2(pts[hi].y - pts[lo].y, pts[hi].x - pts[lo].x)
+      };
+    }
+    return { pts, total, at };
+  })();
+
+  // ---------- 画布与缩放 ----------
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  let dpr = 1, scale = 1, offsetX = 0, offsetY = 0;
+  function resize() {
+    const w = window.innerWidth, h = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    scale = Math.min(w / VW, h / VH);
+    offsetX = (w - VW * scale) / 2;
+    offsetY = (h - VH * scale) / 2;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function screenToVirtual(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    return { x: (clientX - rect.left - offsetX) / scale, y: (clientY - rect.top - offsetY) / scale };
+  }
+
+  // ---------- 游戏状态 ----------
+  const frogs = [
+    { index: 0, x: 430, y: 712, bound: false, control: null, padIndex: -1, angle: -Math.PI / 2, current: 0, next: 0, cooldown: 0 },
+    { index: 1, x: 770, y: 712, bound: false, control: null, padIndex: -1, angle: -Math.PI / 2, current: 0, next: 0, cooldown: 0 }
+  ];
+  let state = 'title'; // title | countdown | playing | win | lose
+  let countdown = 0;
+  let chain = []; // 索引 0 = 最前端（离洞穴最近），dist 越大越靠前
+  let projectiles = [];
+  let particles = [];
+  let floats = [];
+  let scores = [0, 0];
+  let combo = 0;
+  let comboOwner = 0;
+  let mouse = { x: 640, y: 400 };
+  const prevPadA = new Map();
+  let lastTime = 0;
+
+  const overlayEl = document.getElementById('overlay');
+  const pCards = [document.getElementById('p1card'), document.getElementById('p2card')];
+
+  // ---------- 工具 ----------
+  function availableColors() {
+    const set = new Set();
+    for (const b of chain) set.add(b.color);
+    return [...set];
+  }
+  function randomColorFromChain() {
+    const avail = availableColors();
+    if (!avail.length) return Math.floor(Math.random() * COLORS.length);
+    return avail[Math.floor(Math.random() * avail.length)];
+  }
+  function syncFrogColors() {
+    const avail = availableColors();
+    if (!avail.length) return;
+    for (const f of frogs) {
+      if (!avail.includes(f.current)) f.current = avail[Math.floor(Math.random() * avail.length)];
+      if (!avail.includes(f.next)) f.next = avail[Math.floor(Math.random() * avail.length)];
+    }
+  }
+  function findUnboundFrog() {
+    return frogs.find(f => !f.bound) || null;
+  }
+  function updateHud() {
+    frogs.forEach((f, i) => {
+      const card = pCards[i];
+      if (!card) return;
+      const st = card.querySelector('.pstate');
+      const pt = card.querySelector('.ppts');
+      st.textContent = f.bound ? (f.control === 'mouse' ? '鼠标' : '手柄') : '未绑定';
+      pt.textContent = scores[i] != null ? scores[i] : 0;
+      card.classList.toggle('bound', f.bound);
+    });
+  }
+
+  // ---------- 弹层 ----------
+  function showTitle() {
+    overlayEl.innerHTML =
+      '<div class="panel">' +
+        '<h1>🐸 赖呱吐石蛋</h1>' +
+        '<p class="tagline">双人祖玛小游戏 · 鼠标 / 手柄 / 双手柄</p>' +
+        '<ul class="rules">' +
+          '<li><b>绑定青蛙</b>：按 <kbd>鼠标左键</kbd> 或 手柄 <kbd>A</kbd> 按钮绑定青蛙加入游戏。先按的玩家控制左边青蛙，第二个玩家再按一次加入右边。</li>' +
+          '<li><b>瞄准 &amp; 发射</b>：移动鼠标 / 手柄左摇杆瞄准，<kbd>鼠标左键</kbd> / <kbd>手柄 A</kbd> 发射石蛋。</li>' +
+          '<li><b>消除</b>：3 个及以上同色石蛋连在一起就会消除，连锁消除有额外加分；别让石蛋滚进终点洞穴！</li>' +
+        '</ul>' +
+        '<p class="hint">按 <kbd>鼠标左键</kbd> 或 <kbd>手柄 A</kbd> 绑定青蛙，开始游戏</p>' +
+      '</div>';
+    overlayEl.classList.remove('hidden');
+  }
+  function showResult(won) {
+    const p1 = scores[0], p2 = scores[1];
+    const both = frogs.every(f => f.bound);
+    let sub;
+    if (both) sub = p1 === p2 ? '势均力敌！' : (p1 > p2 ? '玩家 1 获胜！' : '玩家 2 获胜！');
+    else sub = won ? '干得漂亮！' : '再来一局试试吧！';
+    overlayEl.innerHTML =
+      '<div class="panel">' +
+        '<h1>' + (won ? '🎉 过关！石蛋全部消除' : '💥 石蛋滚进洞穴了…') + '</h1>' +
+        '<p class="tagline">' + sub + '</p>' +
+        '<p class="scores">玩家 1：<b>' + p1 + '</b> 分　·　玩家 2：<b>' + p2 + '</b> 分</p>' +
+        '<button id="againBtn" class="btn" type="button">再来一局</button>' +
+        '<p class="hint">绑定了手柄的玩家按 <kbd>A</kbd> 也可以重开</p>' +
+      '</div>';
+    overlayEl.classList.remove('hidden');
+    const btn = document.getElementById('againBtn');
+    if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); beginCountdown(); });
+  }
+  function hideOverlay() { overlayEl.classList.add('hidden'); }
+
+  // ---------- 开局 ----------
+  function buildChain() {
+    const n = Math.max(24, Math.min(46, Math.floor((path.total * 0.42) / D)));
+    const colors = [];
+    for (let i = 0; i < n; i++) {
+      let c, guard = 0;
+      do {
+        c = Math.floor(Math.random() * COLORS.length);
+        guard++;
+      } while (guard < 30 && colors.length >= 2 && colors[colors.length - 1] === c && colors[colors.length - 2] === c);
+      colors.push(c);
+    }
+    const BACK = 24;
+    chain = colors.map((color, i) => ({ color, dist: BACK + (n - 1 - i) * D }));
+  }
+
+  function beginCountdown() {
+    buildChain();
+    projectiles = [];
+    particles = [];
+    floats = [];
+    scores = [0, 0];
+    combo = 0;
+    comboOwner = 0;
+    syncFrogColors();
+    frogs.forEach(f => {
+      f.cooldown = 0;
+      f.current = randomColorFromChain();
+      f.next = randomColorFromChain();
+    });
+    countdown = 3;
+    state = 'countdown';
+    hideOverlay();
+    updateHud();
+  }
+
+  function bindFrog(frog, control, padIndex) {
+    if (!frog || frog.bound) return;
+    if (state === 'win' || state === 'lose') return;
+    frog.bound = true;
+    frog.control = control;
+    frog.padIndex = padIndex == null ? -1 : padIndex;
+    frog.cooldown = 0;
+    if (state === 'title') {
+      beginCountdown();
+    } else {
+      frog.current = randomColorFromChain();
+      frog.next = randomColorFromChain();
+      updateHud();
+    }
+  }
+
+  // ---------- 消除逻辑 ----------
+  function removeBalls(start, count, owner, x, y, chainReaction) {
+    const removed = chain.splice(start, count);
+    if (!removed.length) return;
+    if (chainReaction) {
+      combo += 1;
+    } else {
+      combo = 1;
+      comboOwner = owner;
+    }
+    const pts = removed.length * 100 * Math.max(1, combo);
+    const o = (owner === 0 || owner === 1) ? owner : comboOwner;
+    if (scores[o] != null) scores[o] += pts;
+    floats.push({ x, y, text: '+' + pts + (combo > 1 ? ' ×' + combo : ''), life: 1.1, color: COLORS[removed[0].color].light });
+    for (const b of removed) {
+      const p = path.at(b.dist);
+      for (let k = 0; k < 4; k++) {
+        particles.push({
+          x: p.x, y: p.y,
+          vx: (Math.random() - 0.5) * 260, vy: (Math.random() - 0.5) * 260 - 60,
+          life: 0.45 + Math.random() * 0.3, color: COLORS[b.color].main
+        });
+      }
+    }
+    syncFrogColors();
+    comboOwner = o;
+    updateHud();
+  }
+
+  function insertAndResolve(color, idx, owner, hitX, hitY) {
+    let at = idx;
+    let newDist;
+    if (at <= 0) {
+      at = 0;
+      newDist = chain.length ? chain[0].dist + D : 0;
+    } else if (at >= chain.length) {
+      at = chain.length;
+      newDist = chain[chain.length - 1].dist - D;
+    } else {
+      newDist = chain[at - 1].dist - D;
+    }
+    chain.splice(at, 0, { color, dist: newDist });
+    for (let k = at + 1; k < chain.length; k++) {
+      const maxD = chain[k - 1].dist - D;
+      if (chain[k].dist > maxD) chain[k].dist = maxD;
+    }
+    // 以插入点为中心向两边找同色连续段
+    let s = at, e = at;
+    while (s > 0 && chain[s - 1].color === color && chain[s - 1].dist - chain[s].dist <= D + 1) s--;
+    while (e < chain.length - 1 && chain[e + 1].color === color && chain[e].dist - chain[e + 1].dist <= D + 1) e++;
+    const cnt = e - s + 1;
+    if (cnt >= 3) {
+      const info = path.at(chain[at].dist);
+      removeBalls(s, cnt, owner, info.x, info.y, false);
+    }
+  }
+
+  function checkChainReactions() {
+    let removedAny = false;
+    let i = 0;
+    while (i < chain.length) {
+      let j = i;
+      while (j + 1 < chain.length && chain[j + 1].color === chain[i].color && chain[j].dist - chain[j + 1].dist <= D + 1) j++;
+      if (j - i + 1 >= 3) {
+        const info = path.at(chain[i].dist);
+        removeBalls(i, j - i + 1, comboOwner, info.x, info.y, true);
+        removedAny = true;
+        i = Math.max(0, i - 1);
+      } else {
+        i++;
+      }
+    }
+    return removedAny;
+  }
+
+  // ---------- 发射 ----------
+  function attemptShoot(frog) {
+    if (state !== 'playing' || !frog.bound || frog.cooldown > 0) return;
+    if (!chain.length) return;
+    const dx = Math.cos(frog.angle), dy = Math.sin(frog.angle);
+    projectiles.push({
+      x: frog.x + dx * (FROG_R + R + 2), y: frog.y + dy * (FROG_R + R + 2),
+      vx: dx * SHOT_SPEED, vy: dy * SHOT_SPEED,
+      color: frog.current, owner: frog.index
+    });
+    frog.cooldown = 0.16;
+    frog.current = frog.next;
+    frog.next = randomColorFromChain();
+  }
+
+  function updateProjectiles(dt) {
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+      const p = projectiles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (p.x < -40 || p.x > VW + 40 || p.y < -40 || p.y > VH + 40) { projectiles.splice(i, 1); continue; }
+      let hit = false;
+      for (let bi = 0; bi < chain.length; bi++) {
+        const b = chain[bi];
+        if (b.dist < -D) continue;
+        const bp = path.at(b.dist);
+        const dx = p.x - bp.x, dy = p.y - bp.y;
+        if (dx * dx + dy * dy <= D * D) {
+          const ahead = (dx * Math.cos(bp.angle) + dy * Math.sin(bp.angle)) > 0;
+          insertAndResolve(p.color, ahead ? bi : bi + 1, p.owner, bp.x, bp.y);
+          hit = true;
+          break;
+        }
+      }
+      if (hit) projectiles.splice(i, 1);
+    }
+  }
+
+  // ---------- 链路推进 / 断裂追赶 ----------
+  function updateChain(dt) {
+    for (const b of chain) b.dist += SPEED * dt;
+    for (let k = 1; k < chain.length; k++) {
+      const gap = chain[k - 1].dist - D - chain[k].dist;
+      if (gap > 0.5) {
+        const move = Math.min(CATCH * dt, gap);
+        for (let j = k; j < chain.length; j++) chain[j].dist += move;
+      }
+    }
+    for (let k = 1; k < chain.length; k++) {
+      const maxD = chain[k - 1].dist - D;
+      if (chain[k].dist > maxD) chain[k].dist = maxD;
+    }
+  }
+
+  function endGame(won) {
+    state = won ? 'win' : 'lose';
+    projectiles = [];
+    updateHud();
+    showResult(won);
+  }
+
+  // ---------- 手柄 ----------
+  function pollGamepads() {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    if (!pads) return;
+    for (let i = 0; i < pads.length; i++) {
+      const gp = pads[i];
+      if (!gp) { prevPadA.delete(i); continue; }
+      const aBtn = gp.buttons && gp.buttons[0];
+      const aPressed = !!(aBtn && (aBtn.pressed || aBtn.value > 0.5));
+      const was = prevPadA.get(i) || false;
+      prevPadA.set(i, aPressed);
+
+      let frog = frogs.find(f => f.bound && f.control === 'pad' && f.padIndex === i);
+      if (frog) {
+        const ax = (gp.axes && gp.axes[0]) || 0;
+        const ay = (gp.axes && gp.axes[1]) || 0;
+        if (Math.hypot(ax, ay) > 0.25) frog.angle = Math.atan2(ay, ax);
+      }
+      if (aPressed && !was) {
+        if (!frog) {
+          const target = findUnboundFrog();
+          if (target) { bindFrog(target, 'pad', i); frog = target; }
+        } else if (state === 'playing') {
+          attemptShoot(frog);
+        } else if (state === 'win' || state === 'lose') {
+          beginCountdown();
+        }
+      }
+    }
+  }
+
+  // ---------- 鼠标 ----------
+  window.addEventListener('mousemove', (e) => {
+    const v = screenToVirtual(e.clientX, e.clientY);
+    mouse.x = v.x; mouse.y = v.y;
+  });
+  window.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    const v = screenToVirtual(e.clientX, e.clientY);
+    mouse.x = v.x; mouse.y = v.y;
+    if (state === 'win' || state === 'lose') return;
+    const mouseFrog = frogs.find(f => f.bound && f.control === 'mouse');
+    if (!mouseFrog) {
+      const target = findUnboundFrog();
+      if (target) bindFrog(target, 'mouse', -1);
+      return;
+    }
+    if (state === 'playing') attemptShoot(mouseFrog);
+  });
+  window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // ---------- 更新 ----------
+  function update(dt) {
+    const mf = frogs.find(f => f.bound && f.control === 'mouse');
+    if (mf) mf.angle = Math.atan2(mouse.y - mf.y, mouse.x - mf.x);
+    for (const f of frogs) if (f.cooldown > 0) f.cooldown = Math.max(0, f.cooldown - dt);
+
+    if (state === 'countdown') {
+      countdown -= dt;
+      if (countdown <= 0) { state = 'playing'; countdown = 0; }
+    } else if (state === 'playing') {
+      updateChain(dt);
+      checkChainReactions();
+      updateProjectiles(dt);
+      if (chain.length === 0) endGame(true);
+      else if (chain[0].dist >= path.total - R * 0.8) endGame(false);
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const q = particles[i];
+      q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 420 * dt; q.life -= dt;
+      if (q.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = floats.length - 1; i >= 0; i--) {
+      const f = floats[i];
+      f.y -= 34 * dt; f.life -= dt;
+      if (f.life <= 0) floats.splice(i, 1);
+    }
+  }
+
+  // ---------- 绘制 ----------
+  function drawBackground() {
+    const g = ctx.createLinearGradient(0, 0, 0, VH);
+    g.addColorStop(0, '#0d2b3e');
+    g.addColorStop(0.55, '#123f47');
+    g.addColorStop(1, '#1f5a3f');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, VW, VH);
+    const rg = ctx.createRadialGradient(VW * 0.5, VH * 0.42, 40, VW * 0.5, VH * 0.42, 560);
+    rg.addColorStop(0, 'rgba(255,214,102,0.16)');
+    rg.addColorStop(1, 'rgba(255,214,102,0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, VW, VH);
+  }
+
+  function tracePath() {
+    const pts = path.pts;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+  }
+
+  function drawTrack() {
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    tracePath(); ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = D + 26; ctx.stroke();
+    tracePath(); ctx.strokeStyle = '#b98f5a'; ctx.lineWidth = D + 14; ctx.stroke();
+    tracePath(); ctx.strokeStyle = '#e8d3a6'; ctx.lineWidth = D + 4; ctx.stroke();
+    tracePath(); ctx.strokeStyle = 'rgba(120,84,40,0.35)'; ctx.lineWidth = 2; ctx.setLineDash([8, 14]); ctx.stroke(); ctx.setLineDash([]);
+
+    const s = path.at(0);
+    ctx.fillStyle = 'rgba(255,255,255,.75)';
+    ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('起点', s.x, s.y - 40);
+
+    const e = path.at(path.total);
+    ctx.beginPath(); ctx.arc(e.x, e.y, D * 0.98, 0, Math.PI * 2);
+    ctx.fillStyle = '#111'; ctx.fill();
+    ctx.lineWidth = 6; ctx.strokeStyle = '#7a5226'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(e.x, e.y, D * 0.72, 0, Math.PI * 2);
+    ctx.fillStyle = '#000'; ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.8)';
+    ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('洞穴', e.x, e.y + D * 1.9);
+  }
+
+  function drawBall(x, y, color, radius) {
+    const c = COLORS[color];
+    ctx.save();
+    ctx.beginPath(); ctx.arc(x, y, radius + 3, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fill();
+    const g = ctx.createRadialGradient(x - radius * 0.35, y - radius * 0.4, radius * 0.15, x, y, radius * 1.05);
+    g.addColorStop(0, c.light); g.addColorStop(0.55, c.main); g.addColorStop(1, c.dark);
+    ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = g; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(x - radius * 0.32, y - radius * 0.36, radius * 0.22, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.65)'; ctx.fill();
+    ctx.restore();
+  }
+
+  function drawChain() {
+    for (let i = chain.length - 1; i >= 0; i--) {
+      const b = chain[i];
+      if (b.dist < -R) continue;
+      const p = path.at(b.dist);
+      drawBall(p.x, p.y, b.color, R);
+    }
+  }
+
+  function drawFrog(f) {
+    const unbound = !f.bound;
+    ctx.save();
+    ctx.globalAlpha = unbound ? 0.5 : 1;
+    ctx.translate(f.x, f.y);
+
+    ctx.beginPath(); ctx.ellipse(0, 12, FROG_R * 1.35, FROG_R * 0.7, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fill();
+
+    if (f.bound) {
+      ctx.save();
+      ctx.rotate(f.angle);
+      ctx.setLineDash([10, 12]);
+      ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(FROG_R + 8, 0); ctx.lineTo(FROG_R + 170, 0); ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.rotate(f.angle);
+    ctx.beginPath(); ctx.ellipse(0, 0, FROG_R * 1.25, FROG_R, 0, 0, Math.PI * 2);
+    ctx.fillStyle = unbound ? '#5b7a62' : '#3fbf63'; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.stroke();
+
+    ctx.beginPath(); ctx.ellipse(2, FROG_R * 0.35, FROG_R * 0.8, FROG_R * 0.55, 0, 0, Math.PI * 2);
+    ctx.fillStyle = unbound ? '#7f9c85' : '#b6f2c4'; ctx.fill();
+
+    for (const sy of [-1, 1]) {
+      ctx.beginPath(); ctx.arc(FROG_R * 0.42, sy * FROG_R * 0.62, FROG_R * 0.34, 0, Math.PI * 2);
+      ctx.fillStyle = unbound ? '#8aa88f' : '#eafadf'; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(FROG_R * 0.55, sy * FROG_R * 0.62, FROG_R * 0.14, 0, Math.PI * 2);
+      ctx.fillStyle = '#1b1b1b'; ctx.fill();
+    }
+
+    if (f.bound) {
+      drawBall(FROG_R * 1.28 + R * 0.15, 0, f.current, R * 0.72);
+      ctx.globalAlpha = 0.9;
+      drawBall(-FROG_R * 1.35, 0, f.next, R * 0.5);
+    }
+    ctx.restore();
+
+    ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = f.bound ? '#fff' : 'rgba(255,255,255,.65)';
+    ctx.fillText('玩家' + (f.index + 1) + (unbound ? '（未绑定）' : ''), f.x, f.y - FROG_R - 24);
+    ctx.restore();
+  }
+
+  function drawFrogs() {
+    for (const f of frogs) drawFrog(f);
+  }
+
+  function drawProjectiles() {
+    for (const p of projectiles) drawBall(p.x, p.y, p.color, R);
+  }
+
+  function drawEffects() {
+    for (const q of particles) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, q.life * 2.2));
+      ctx.fillStyle = q.color;
+      ctx.beginPath(); ctx.arc(q.x, q.y, 4, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    for (const f of floats) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, f.life));
+      ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = f.color; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 4;
+      ctx.strokeText(f.text, f.x, f.y); ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawCountdown() {
+    if (state !== 'countdown') return;
+    const n = Math.max(1, Math.ceil(countdown));
+    ctx.save();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = 'bold 96px sans-serif';
+    ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillText(String(n), VW / 2 + 4, VH / 2 + 4);
+    ctx.fillStyle = '#ffe9a8'; ctx.fillText(String(n), VW / 2, VH / 2);
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    ctx.fillText('准备好了吗？', VW / 2, VH / 2 + 78);
+    ctx.restore();
+  }
+
+  function render() {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(dpr * scale, 0, 0, dpr * scale, offsetX * dpr, offsetY * dpr);
+
+    drawBackground();
+    drawTrack();
+    drawChain();
+    drawFrogs();
+    drawProjectiles();
+    drawEffects();
+    drawCountdown();
+  }
+
+  // ---------- 主循环 ----------
+  function frame(now) {
+    if (!lastTime) lastTime = now;
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    pollGamepads();
+    update(dt);
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- 测试钩子（控制台调试用，不影响游戏）----------
+  window.__laigua = {
+    state: () => state,
+    chain: () => chain.map(b => ({ color: b.color, dist: Math.round(b.dist) })),
+    frogs: () => frogs.map(f => ({ bound: f.bound, control: f.control, padIndex: f.padIndex, angle: f.angle, x: f.x, y: f.y, current: f.current })),
+    scores: () => scores.slice(),
+    projectiles: () => projectiles.length,
+    total: path.total,
+    bindFrog: (idx, control, padIndex) => bindFrog(frogs[idx], control, padIndex == null ? -1 : padIndex),
+    setChain: (colors, back) => {
+      const b0 = back == null ? 24 : back;
+      chain = colors.map((c, i) => ({ color: c, dist: b0 + (colors.length - 1 - i) * D }));
+      syncFrogColors(); updateHud();
+    },
+    aim: (idx, x, y) => { frogs[idx].angle = Math.atan2(y - frogs[idx].y, x - frogs[idx].x); },
+    shoot: (idx) => attemptShoot(frogs[idx]),
+    setColor: (idx, c) => { frogs[idx].current = c; },
+    pathAt: (d) => path.at(d),
+    skipCountdown: () => { if (state === 'countdown') countdown = 0.0001; },
+    insert: (color, idx) => insertAndResolve(color, idx, 0, 0, 0)
+  };
+
+  showTitle();
+  updateHud();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
