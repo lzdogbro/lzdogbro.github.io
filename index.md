@@ -7,7 +7,13 @@ hero:
   text: "独立全栈开发工程师<br>少儿编程教师<br>业余无线电爱好者"
   actions:
     - theme: brand
-      text: 🎮 玩「赖呱吐石蛋」
+      text: 🎆 爆竹大作战
+      link: /baozhu/
+    - theme: brand
+      text: 🧧 打年兽
+      link: /nianshou/
+    - theme: brand
+      text: 🐸 赖呱吐石蛋
       link: /lai-gua/
     - theme: alt
       text: GitHub

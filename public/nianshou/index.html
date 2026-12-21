@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>打年兽 · 双人守岁</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: #071a22;
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    color: #fff; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+  }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #hud {
+    position: fixed; top: 0; left: 0; right: 0; padding: 12px 18px;
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+    pointer-events: none; z-index: 10;
+  }
+  .hud-left { display: flex; flex-direction: column; gap: 6px; }
+  .hud-title { font-size: 18px; font-weight: 800; letter-spacing: 1px; text-shadow: 0 2px 8px rgba(0,0,0,.5); }
+  #backLink { pointer-events: auto; color: rgba(255,255,255,.75); font-size: 13px; text-decoration: none; }
+  #backLink:hover { color: #fff; text-decoration: underline; }
+  .wave-line { font-size: 14px; color: rgba(255,255,255,.9); }
+  .wave-line b { color: #ffd76e; font-size: 18px; }
+  .hud-mid {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    background: rgba(0,0,0,.4); border: 1px solid rgba(255,215,110,.35);
+    border-radius: 14px; padding: 7px 16px 8px; backdrop-filter: blur(6px);
+  }
+  .home-label { font-size: 13px; color: #ffd76e; font-weight: 700; }
+  .hpbar { width: 190px; height: 10px; border-radius: 999px; background: rgba(255,255,255,.15); overflow: hidden; }
+  #hpFill { height: 100%; width: 100%; border-radius: 999px; background: linear-gradient(90deg, #f5c518, #ff7a45); transition: width .2s; }
+  .hp-text { font-size: 11px; color: rgba(255,255,255,.75); }
+  .hud-scores { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+  .pcard {
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(0,0,0,.38); border: 1px solid rgba(255,255,255,.16);
+    border-radius: 999px; padding: 6px 14px; font-size: 13px; backdrop-filter: blur(6px);
+  }
+  .pcard.p1 { border-color: rgba(120,230,140,.5); }
+  .pcard.p2 { border-color: rgba(120,190,255,.5); }
+  .pname { color: #ffd76e; font-weight: 700; }
+  .pstate { color: rgba(255,255,255,.72); }
+  .ppts { font-weight: 800; font-size: 15px; min-width: 28px; text-align: right; }
+  #footer {
+    position: fixed; bottom: 8px; left: 0; right: 0; text-align: center;
+    font-size: 13px; color: rgba(255,255,255,.72); letter-spacing: 3px;
+    pointer-events: none; z-index: 10; text-shadow: 0 1px 6px rgba(0,0,0,.6);
+  }
+  .overlay {
+    position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
+    background: rgba(4,14,20,.58); backdrop-filter: blur(4px); padding: 20px;
+  }
+  .overlay.hidden { display: none; }
+  .panel {
+    max-width: 660px; width: 100%; max-height: 90vh; overflow: auto;
+    background: linear-gradient(180deg, rgba(20,46,54,.96), rgba(12,30,38,.96));
+    border: 2px solid rgba(255,215,110,.45); border-radius: 22px; padding: 28px 30px;
+    text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,.5);
+  }
+  .panel h1 { margin: 0 0 8px; font-size: 34px; letter-spacing: 2px; color: #ffe9a8; }
+  .tagline { margin: 0 0 16px; color: rgba(255,255,255,.78); font-size: 14px; }
+  .rules { list-style: none; padding: 0; margin: 0 0 16px; display: flex; flex-direction: column; gap: 10px; text-align: left; font-size: 14px; line-height: 1.65; color: rgba(255,255,255,.92); }
+  .rules li { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 9px 14px; }
+  kbd {
+    display: inline-block; padding: 1px 7px; border-radius: 6px;
+    background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.25);
+    font-size: 12px; font-family: inherit; margin: 0 1px;
+  }
+  .hint { margin: 12px 0 0; color: #ffd76e; font-size: 14px; font-weight: 600; }
+  .scores { font-size: 16px; margin: 10px 0 4px; }
+  .btn {
+    margin-top: 18px; padding: 10px 30px; font-size: 16px; font-weight: 700;
+    color: #1c2b13; background: linear-gradient(180deg, #ffe07a, #f5c518);
+    border: 0; border-radius: 999px; cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0,0,0,.35); font-family: inherit;
+  }
+  .btn:hover { filter: brightness(1.06); }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="hud-left">
+    <div class="hud-title">🧧 打年兽</div>
+    <a id="backLink" href="/">← 返回个人主页</a>
+    <div class="wave-line">第 <b id="waveNum">0</b> 波</div>
+  </div>
+  <div class="hud-mid">
+    <div class="home-label">🏮 年货摊</div>
+    <div class="hpbar"><div id="hpFill"></div></div>
+    <div class="hp-text"><span id="hpNum">10</span> / 10</div>
+  </div>
+  <div class="hud-scores">
+    <div class="pcard p1" id="p1card"><span class="pname">玩家 1</span><span class="pstate">未绑定</span><span class="ppts">0</span></div>
+    <div class="pcard p2" id="p2card"><span class="pname">玩家 2</span><span class="pstate">未绑定</span><span class="ppts">0</span></div>
+  </div>
+</div>
+
+<div id="overlay" class="overlay"></div>
+<footer id="footer">赵宁开发</footer>
+
+<script>
+(() => {
+  'use strict';
+
+  const VW = 1280, VH = 800;
+  const FROG_R = 26;
+  const HOME = { x: 640, y: 700 };
+  const HOME_MAX = 10;
+  const SHOT_SPEED = 950;
+
+  // ---------- DOM ----------
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const overlayEl = document.getElementById('overlay');
+  const pCards = [document.getElementById('p1card'), document.getElementById('p2card')];
+  const waveNumEl = document.getElementById('waveNum');
+  const hpFillEl = document.getElementById('hpFill');
+  const hpNumEl = document.getElementById('hpNum');
+
+  let dpr = 1, scale = 1, offsetX = 0, offsetY = 0;
+  function resize() {
+    const w = window.innerWidth, h = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    scale = Math.min(w / VW, h / VH);
+    offsetX = (w - VW * scale) / 2;
+    offsetY = (h - VH * scale) / 2;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+  function screenToVirtual(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    return { x: (clientX - rect.left - offsetX) / scale, y: (clientY - rect.top - offsetY) / scale };
+  }
+
+  // ---------- 状态 ----------
+  const frogs = [
+    { index: 0, x: 410, y: 620, bound: false, control: null, padIndex: -1, angle: -Math.PI / 2, cooldown: 0, dmg: 1, rate: 0.22, shots: 1, padA: false },
+    { index: 1, x: 870, y: 620, bound: false, control: null, padIndex: -1, angle: -Math.PI / 2, cooldown: 0, dmg: 1, rate: 0.22, shots: 1, padA: false }
+  ];
+  let state = 'title'; // title | countdown | playing | gameover
+  let countdown = 0;
+  let wave = 0;
+  let remainingToSpawn = 0;
+  let spawnTimer = 0;
+  let spawnInterval = 1;
+  let bossPending = false;
+  let waveClearTimer = null;
+  let waveBanner = 0;
+  let homeHP = HOME_MAX;
+  let scores = [0, 0];
+  let monsters = [];
+  let projectiles = [];
+  let particles = [];
+  let floats = [];
+  let mouse = { x: 640, y: 350 };
+  let mouseHeld = false;
+  let shake = 0;
+  let lastTime = 0;
+  const prevPadA = new Map();
+
+  function monsterCount() { return monsters.length; }
+
+  // ---------- HUD ----------
+  function updateHud() {
+    frogs.forEach((f, i) => {
+      const card = pCards[i];
+      if (!card) return;
+      const st = card.querySelector('.pstate');
+      const pt = card.querySelector('.ppts');
+      if (st) st.textContent = f.bound ? (f.control === 'mouse' ? '鼠标' : '手柄') : '未绑定';
+      if (pt) pt.textContent = scores[i] != null ? scores[i] : 0;
+    });
+    if (waveNumEl) waveNumEl.textContent = wave;
+    if (hpFillEl) hpFillEl.style.width = Math.max(0, Math.min(100, (homeHP / HOME_MAX) * 100)) + '%';
+    if (hpNumEl) hpNumEl.textContent = Math.max(0, homeHP);
+  }
+
+  // ---------- 弹层 ----------
+  function showTitle() {
+    overlayEl.innerHTML =
+      '<div class="panel">' +
+        '<h1>🧧 打年兽</h1>' +
+        '<p class="tagline">双人合作守岁 · 鼠标 / 手柄 / 双手柄</p>' +
+        '<ul class="rules">' +
+          '<li><b>绑定青蛙</b>：按 <kbd>鼠标左键</kbd> 或 手柄 <kbd>A</kbd> 按钮绑定青蛙加入，先绑的玩家守左边，第二个玩家再按一次加入右边。</li>' +
+          '<li><b>瞄准 &amp; 发射</b>：移动鼠标 / 手柄左摇杆瞄准，按住 <kbd>鼠标左键</kbd> / <kbd>手柄 A</kbd> 连续发射爆竹。</li>' +
+          '<li><b>目标</b>：别让年兽靠近底部的年货摊！每 5 波出现年兽王；击杀年兽会掉道具：🔥 火力 / ⚡ 连发 / 🧨 双响 / ❤️ 年货摊回血。</li>' +
+        '</ul>' +
+        '<p class="hint">按 <kbd>鼠标左键</kbd> 或 <kbd>手柄 A</kbd> 绑定青蛙，开始守岁</p>' +
+      '</div>';
+    overlayEl.classList.remove('hidden');
+  }
+  function showGameOver() {
+    const both = frogs.every(f => f.bound);
+    let sub;
+    if (both) sub = scores[0] === scores[1] ? '势均力敌！' : (scores[0] > scores[1] ? '玩家 1 表现更猛！' : '玩家 2 表现更猛！');
+    else sub = '再来一局，守住年货摊！';
+    overlayEl.innerHTML =
+      '<div class="panel">' +
+        '<h1>💥 年兽冲进了年货摊！</h1>' +
+        '<p class="tagline">坚持到了第 ' + wave + ' 波 · ' + sub + '</p>' +
+        '<p class="scores">玩家 1：<b>' + scores[0] + '</b> 分　·　玩家 2：<b>' + scores[1] + '</b> 分</p>' +
+        '<button id="againBtn" class="btn" type="button">再来一局</button>' +
+        '<p class="hint">绑定了手柄的玩家按 <kbd>A</kbd> 也可以重开</p>' +
+      '</div>';
+    overlayEl.classList.remove('hidden');
+    const btn = document.getElementById('againBtn');
+    if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); startGame(); });
+  }
+  function hideOverlay() { overlayEl.classList.add('hidden'); }
+
+  // ---------- 波次 ----------
+  function setupWave(w) {
+    wave = w;
+    const isBoss = w % 5 === 0;
+    remainingToSpawn = Math.min(26, 6 + w * 2);
+    spawnInterval = Math.max(0.32, 1.05 - w * 0.045);
+    spawnTimer = 0.35;
+    bossPending = isBoss;
+    waveClearTimer = null;
+    waveBanner = 2.2;
+    updateHud();
+  }
+
+  function spawnMonster(type) {
+    let m;
+    if (type === 'boss') {
+      m = { type: 'boss', x: VW / 2 + (Math.random() - 0.5) * 220, y: -80, r: 52, hp: 30 + wave * 4, speed: 14, score: 2000, dmg: 4 };
+    } else if (type === 'big') {
+      m = { type: 'big', x: 90 + Math.random() * (VW - 180), y: -40, r: 30, hp: 6 + Math.floor(wave / 2), speed: 30 + Math.min(16, wave), score: 300, dmg: 2 };
+    } else {
+      m = { type: 'small', x: 90 + Math.random() * (VW - 180), y: -40, r: 20, hp: 2 + Math.floor(wave / 4), speed: 42 + Math.min(28, wave * 2), score: 100, dmg: 1 };
+    }
+    m.hpMax = m.hp;
+    m.hitFlash = 0;
+    m.t = Math.random() * 6;
+    monsters.push(m);
+  }
+
+  function spawnTick(dt) {
+    if (remainingToSpawn <= 0) return;
+    spawnTimer -= dt;
+    if (spawnTimer > 0) return;
+    spawnTimer = spawnInterval;
+    remainingToSpawn -= 1;
+    if (bossPending) {
+      bossPending = false;
+      spawnMonster('boss');
+    } else {
+      const bigChance = wave >= 3 ? 0.25 : 0;
+      spawnMonster(Math.random() < bigChance ? 'big' : 'small');
+    }
+  }
+
+  // ---------- 升级 / 掉落 ----------
+  function spawnParticles(x, y, color, n) {
+    for (let k = 0; k < n; k++) {
+      const a = Math.random() * Math.PI * 2, sp = 50 + Math.random() * 200;
+      particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: 0.35 + Math.random() * 0.3, color });
+    }
+  }
+  function applyUpgrade(owner, x, y) {
+    const f = frogs[owner];
+    if (!f) return;
+    const roll = Math.random();
+    let text = '';
+    if (roll < 0.28) {
+      f.dmg = Math.min(5, f.dmg + 1); text = '🔥 火力 +1';
+    } else if (roll < 0.56) {
+      f.rate = Math.max(0.07, f.rate * 0.82); text = '⚡ 连发';
+    } else if (roll < 0.78) {
+      if (f.shots < 3) { f.shots += 1; text = '🧨 双响'; }
+      else { f.dmg = Math.min(5, f.dmg + 1); text = '🔥 火力 +1'; }
+    } else {
+      homeHP = Math.min(HOME_MAX, homeHP + 2); text = '❤️ 年货摊 +2';
+    }
+    floats.push({ x, y, text, life: 1.1, color: '#ffe9a8' });
+    updateHud();
+  }
+
+  function killMonster(m, owner) {
+    const idx = monsters.indexOf(m);
+    if (idx >= 0) monsters.splice(idx, 1);
+    if (owner === 0 || owner === 1) scores[owner] += m.score;
+    floats.push({ x: m.x, y: m.y, text: '+' + m.score, life: 0.9, color: owner === 0 ? '#9df0a8' : '#a8d9ff' });
+    spawnParticles(m.x, m.y, m.type === 'boss' ? '#ff8a5a' : '#c79bff', m.type === 'boss' ? 26 : 10);
+    const chance = m.type === 'boss' ? 1 : 0.22;
+    if (Math.random() < chance && (owner === 0 || owner === 1)) applyUpgrade(owner, m.x, m.y);
+    updateHud();
+  }
+
+  // ---------- 输入与绑定 ----------
+  function findUnboundFrog() { return frogs.find(f => !f.bound) || null; }
+
+  function startGame() {
+    scores = [0, 0];
+    homeHP = HOME_MAX;
+    wave = 0;
+    remainingToSpawn = 0;
+    bossPending = false;
+    waveClearTimer = null;
+    monsters = [];
+    projectiles = [];
+    particles = [];
+    floats = [];
+    mouseHeld = false;
+    frogs.forEach(f => {
+      f.cooldown = 0; f.dmg = 1; f.rate = 0.22; f.shots = 1; f.padA = false;
+      if (!f.bound) f.angle = -Math.PI / 2;
+    });
+    countdown = 2.4;
+    state = 'countdown';
+    hideOverlay();
+    setupWave(1);
+    updateHud();
+  }
+
+  function bindFrog(frog, control, padIndex) {
+    if (!frog || frog.bound) return;
+    if (state === 'gameover') return;
+    frog.bound = true;
+    frog.control = control;
+    frog.padIndex = padIndex == null ? -1 : padIndex;
+    frog.cooldown = 0;
+    updateHud();
+    if (state === 'title') startGame();
+  }
+
+  function tryFire(f) {
+    if (state !== 'playing' || !f.bound || f.cooldown > 0) return;
+    f.cooldown = f.rate;
+    const n = f.shots;
+    for (let k = 0; k < n; k++) {
+      const a = f.angle + (k - (n - 1) / 2) * 0.1;
+      projectiles.push({
+        x: f.x + Math.cos(a) * (FROG_R + 12),
+        y: f.y + Math.sin(a) * (FROG_R + 12),
+        vx: Math.cos(a) * SHOT_SPEED, vy: Math.sin(a) * SHOT_SPEED,
+        owner: f.index, dmg: f.dmg
+      });
+    }
+  }
+
+  // ---------- 鼠标 ----------
+  window.addEventListener('mousemove', (e) => {
+    const v = screenToVirtual(e.clientX, e.clientY);
+    mouse.x = v.x; mouse.y = v.y;
+  });
+  window.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    if (state === 'gameover') return;
+    const v = screenToVirtual(e.clientX, e.clientY);
+    mouse.x = v.x; mouse.y = v.y;
+    mouseHeld = true;
+    const mf = frogs.find(f => f.bound && f.control === 'mouse');
+    if (!mf) {
+      const target = findUnboundFrog();
+      if (target) bindFrog(target, 'mouse', -1);
+    }
+  });
+  window.addEventListener('mouseup', (e) => { if (e.button === 0) mouseHeld = false; });
+  window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // ---------- 手柄 ----------
+  function pollGamepads() {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    if (!pads) return;
+    for (let i = 0; i < pads.length; i++) {
+      const gp = pads[i];
+      if (!gp) { prevPadA.delete(i); continue; }
+      const aBtn = gp.buttons && gp.buttons[0];
+      const aPressed = !!(aBtn && (aBtn.pressed || aBtn.value > 0.5));
+      const was = prevPadA.get(i) || false;
+      prevPadA.set(i, aPressed);
+
+      let frog = frogs.find(f => f.bound && f.control === 'pad' && f.padIndex === i);
+      if (frog) {
+        frog.padA = aPressed;
+        const ax = (gp.axes && gp.axes[0]) || 0;
+        const ay = (gp.axes && gp.axes[1]) || 0;
+        if (Math.hypot(ax, ay) > 0.25) frog.angle = Math.atan2(ay, ax);
+      }
+      if (!frog && aPressed) {
+        if (state === 'gameover') {
+          if (!was) startGame();
+        } else {
+          const target = findUnboundFrog();
+          if (target) { bindFrog(target, 'pad', i); frog = target; frog.padA = true; }
+        }
+      } else if (frog && aPressed && !was && state === 'gameover') {
+        startGame();
+      }
+    }
+  }
+
+  // ---------- 更新 ----------
+  function update(dt) {
+    if (shake > 0) shake = Math.max(0, shake - dt);
+
+    const mf = frogs.find(f => f.bound && f.control === 'mouse');
+    if (mf) mf.angle = Math.atan2(mouse.y - mf.y, mouse.x - mf.x);
+    for (const f of frogs) if (f.cooldown > 0) f.cooldown = Math.max(0, f.cooldown - dt);
+
+    if (state === 'countdown') {
+      countdown -= dt;
+      if (countdown <= 0) { state = 'playing'; countdown = 0; }
+    } else if (state === 'playing') {
+      // 绑定玩家的持续开火
+      for (const f of frogs) {
+        if (!f.bound) continue;
+        const pressed = (f.control === 'mouse' && mouseHeld) || (f.control === 'pad' && f.padA);
+        if (pressed) tryFire(f);
+      }
+
+      // 生成
+      spawnTick(dt);
+      if (waveBanner > 0) waveBanner = Math.max(0, waveBanner - dt);
+
+      // 年兽移动 / 进攻
+      for (let i = monsters.length - 1; i >= 0; i--) {
+        const m = monsters[i];
+        m.t += dt;
+        if (m.hitFlash > 0) m.hitFlash = Math.max(0, m.hitFlash - dt);
+        const dx = HOME.x - m.x, dy = HOME.y - m.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        if (dist <= 44 + m.r * 0.4) {
+          homeHP -= m.dmg;
+          spawnParticles(m.x, m.y, '#ff8a5a', 12);
+          shake = Math.max(shake, 0.25);
+          monsters.splice(i, 1);
+          updateHud();
+          if (homeHP <= 0) {
+            homeHP = 0;
+            state = 'gameover';
+            updateHud();
+            showGameOver();
+            break;
+          }
+          continue;
+        }
+        m.x += (dx / dist) * m.speed * dt + Math.sin(m.t * 2.2) * 10 * dt;
+        m.y += (dy / dist) * m.speed * dt;
+      }
+
+      if (state === 'playing') {
+        // 炮弹
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+          const p = projectiles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          if (p.x < -40 || p.x > VW + 40 || p.y < -40 || p.y > VH + 40) { projectiles.splice(i, 1); continue; }
+          let hit = false;
+          for (const m of monsters.slice()) {
+            if (monsters.indexOf(m) < 0) continue; // 已被同帧溅射击杀
+            const dx = p.x - m.x, dy = p.y - m.y;
+            const rr = m.r + 8;
+            if (dx * dx + dy * dy <= rr * rr) {
+              hit = true;
+              m.hp -= p.dmg;
+              m.hitFlash = 0.12;
+              spawnParticles(p.x, p.y, '#ffb347', 4);
+              // 小范围溅射
+              for (const m2 of monsters.slice()) {
+                if (m2 === m || m2.hp <= 0) continue;
+                if (Math.hypot(p.x - m2.x, p.y - m2.y) <= m2.r + 48) {
+                  m2.hp -= 1;
+                  m2.hitFlash = 0.08;
+                  if (m2.hp <= 0) killMonster(m2, p.owner);
+                }
+              }
+              if (m.hp <= 0 && monsters.indexOf(m) >= 0) killMonster(m, p.owner);
+              break;
+            }
+          }
+          if (hit) projectiles.splice(i, 1);
+        }
+
+        // 清波判定
+        if (remainingToSpawn <= 0 && monsters.length === 0) {
+          if (waveClearTimer == null) {
+            waveClearTimer = 1.8;
+            waveBanner = 1.6;
+          } else {
+            waveClearTimer -= dt;
+            if (waveClearTimer <= 0) setupWave(wave + 1);
+          }
+        }
+      }
+    }
+
+    // 粒子 / 飘字
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const q = particles[i];
+      q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 420 * dt; q.life -= dt;
+      if (q.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = floats.length - 1; i >= 0; i--) {
+      const f = floats[i];
+      f.y -= 34 * dt; f.life -= dt;
+      if (f.life <= 0) floats.splice(i, 1);
+    }
+  }
+
+  // ---------- 绘制 ----------
+  function roundRect(x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  function drawBackground(t) {
+    const g = ctx.createLinearGradient(0, 0, 0, VH);
+    g.addColorStop(0, '#07192b');
+    g.addColorStop(0.55, '#0e2f3f');
+    g.addColorStop(1, '#15523f');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, VW, VH);
+
+    const rg = ctx.createRadialGradient(1050, 130, 10, 1050, 130, 200);
+    rg.addColorStop(0, 'rgba(255,240,190,.28)');
+    rg.addColorStop(1, 'rgba(255,240,190,0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(760, 0, 520, 400);
+    ctx.beginPath(); ctx.arc(1050, 130, 54, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,240,190,.92)'; ctx.fill();
+
+    for (let i = 0; i < 70; i++) {
+      const x = (i * 173 + 37) % VW;
+      const y = (i * 97 + 11) % 330;
+      const a = 0.25 + 0.35 * Math.abs(Math.sin(t * 1.3 + i * 0.7));
+      ctx.fillStyle = 'rgba(255,255,255,' + a.toFixed(2) + ')';
+      ctx.beginPath(); ctx.arc(x, y, 1.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 地面
+    const gg = ctx.createLinearGradient(0, 660, 0, VH);
+    gg.addColorStop(0, 'rgba(18,70,52,0)');
+    gg.addColorStop(1, 'rgba(12,48,36,.85)');
+    ctx.fillStyle = gg;
+    ctx.fillRect(0, 660, VW, VH - 660);
+  }
+
+  function drawHome() {
+    const x = HOME.x, y = HOME.y;
+    ctx.save();
+    ctx.translate(x, y);
+
+    // 地基
+    ctx.beginPath(); ctx.ellipse(0, 52, 130, 26, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill();
+
+    // 屋体
+    roundRect(-76, -18, 152, 74, 8);
+    const g = ctx.createLinearGradient(0, -18, 0, 56);
+    g.addColorStop(0, '#a93226'); g.addColorStop(1, '#6e1c15');
+    ctx.fillStyle = g; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,215,110,.55)'; ctx.stroke();
+
+    // 屋顶
+    ctx.beginPath();
+    ctx.moveTo(-96, -16);
+    ctx.lineTo(0, -74);
+    ctx.lineTo(96, -16);
+    ctx.closePath();
+    const rg = ctx.createLinearGradient(0, -74, 0, -16);
+    rg.addColorStop(0, '#f5c518'); rg.addColorStop(1, '#b07b12');
+    ctx.fillStyle = rg; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(90,45,10,.6)'; ctx.stroke();
+
+    // 门窗
+    roundRect(-16, 6, 32, 42, 6);
+    ctx.fillStyle = '#ffe2a0'; ctx.fill();
+    ctx.strokeStyle = 'rgba(90,45,10,.55)'; ctx.lineWidth = 2; ctx.stroke();
+    roundRect(-58, 4, 26, 26, 4);
+    ctx.fillStyle = '#ffd76e'; ctx.fill(); ctx.stroke();
+    roundRect(32, 4, 26, 26, 4);
+    ctx.fillStyle = '#ffd76e'; ctx.fill(); ctx.stroke();
+
+    // 灯笼
+    for (const sx of [-104, 104]) {
+      ctx.strokeStyle = 'rgba(255,215,110,.7)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(sx, -30); ctx.lineTo(sx, -2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(sx, 12, 11, 14, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#ff5a3c'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,215,110,.8)'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(sx, 26); ctx.lineTo(sx, 36); ctx.stroke();
+    }
+
+    // 招贴
+    ctx.fillStyle = 'rgba(255,235,180,.95)';
+    ctx.font = 'bold 22px "PingFang SC", sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('年货', 0, -30);
+    ctx.restore();
+  }
+
+  function drawFrog(f) {
+    const unbound = !f.bound;
+    ctx.save();
+    ctx.globalAlpha = unbound ? 0.5 : 1;
+    ctx.translate(f.x, f.y);
+
+    ctx.beginPath(); ctx.ellipse(0, 14, 30, 10, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fill();
+
+    if (f.bound) {
+      ctx.save();
+      ctx.rotate(f.angle);
+      ctx.setLineDash([10, 12]);
+      ctx.strokeStyle = 'rgba(255,255,255,.32)';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(FROG_R + 10, 0); ctx.lineTo(FROG_R + 190, 0); ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.rotate(f.angle);
+    const g = ctx.createRadialGradient(-8, -8, 3, 0, 0, FROG_R * 1.3);
+    if (f.index === 0) { g.addColorStop(0, '#a6f2b0'); g.addColorStop(0.6, '#3fbf63'); g.addColorStop(1, '#1e7a3d'); }
+    else { g.addColorStop(0, '#b5ddff'); g.addColorStop(0.6, '#3a9de8'); g.addColorStop(1, '#1a5f9e'); }
+    ctx.beginPath(); ctx.ellipse(0, 0, FROG_R * 1.25, FROG_R, 0, 0, Math.PI * 2);
+    ctx.fillStyle = unbound ? '#5b7a62' : g; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.stroke();
+
+    ctx.beginPath(); ctx.ellipse(2, FROG_R * 0.35, FROG_R * 0.8, FROG_R * 0.55, 0, 0, Math.PI * 2);
+    ctx.fillStyle = unbound ? '#7f9c85' : '#d8f6df'; ctx.fill();
+
+    for (const sy of [-1, 1]) {
+      ctx.beginPath(); ctx.arc(FROG_R * 0.42, sy * FROG_R * 0.62, FROG_R * 0.34, 0, Math.PI * 2);
+      ctx.fillStyle = unbound ? '#8aa88f' : '#f4ffe9'; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(FROG_R * 0.55, sy * FROG_R * 0.62, FROG_R * 0.14, 0, Math.PI * 2);
+      ctx.fillStyle = '#1b1b1b'; ctx.fill();
+    }
+
+    if (f.bound) {
+      // 嘴里叼一根爆竹
+      roundRect(FROG_R * 1.1, -6, 20, 12, 4);
+      ctx.fillStyle = '#e74c3c'; ctx.fill();
+      ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.beginPath(); ctx.arc(FROG_R * 1.1 + 23, 0, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffe27a'; ctx.fill();
+    }
+    ctx.restore();
+
+    ctx.font = 'bold 15px "PingFang SC", sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = f.bound ? '#fff' : 'rgba(255,255,255,.65)';
+    ctx.fillText('玩家' + (f.index + 1) + (unbound ? '（未绑定）' : ''), f.x, f.y - FROG_R - 24);
+    ctx.restore();
+  }
+
+  function drawMonster(m) {
+    const r = m.r;
+    ctx.save();
+    ctx.translate(m.x, m.y);
+
+    // 阴影
+    ctx.beginPath(); ctx.ellipse(0, r * 0.75, r * 1.05, r * 0.35, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fill();
+
+    // 角
+    ctx.fillStyle = m.type === 'boss' ? '#ffd76e' : '#e8d5ff';
+    for (const sx of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(sx * r * 0.55, -r * 0.72);
+      ctx.lineTo(sx * r * 0.85, -r * 1.45);
+      ctx.lineTo(sx * r * 0.2, -r * 0.95);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 身体
+    const g = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.1, 0, 0, r * 1.08);
+    if (m.type === 'boss') { g.addColorStop(0, '#ffb86b'); g.addColorStop(0.5, '#c0392b'); g.addColorStop(1, '#5e1410'); }
+    else if (m.type === 'big') { g.addColorStop(0, '#c79bff'); g.addColorStop(0.55, '#7d4fc1'); g.addColorStop(1, '#3a1d63'); }
+    else { g.addColorStop(0, '#b08cff'); g.addColorStop(0.55, '#6c4bb8'); g.addColorStop(1, '#2f1b55'); }
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = g; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.stroke();
+    if (m.hitFlash > 0) {
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.7, m.hitFlash * 5).toFixed(2) + ')'; ctx.fill();
+    }
+
+    // 眼睛
+    for (const sx of [-1, 1]) {
+      ctx.beginPath(); ctx.arc(sx * r * 0.38, -r * 0.12, r * 0.24, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffe9a8'; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(sx * r * 0.38, -r * 0.1, r * 0.11, 0, Math.PI * 2);
+      ctx.fillStyle = '#1b1b1b'; ctx.fill();
+    }
+
+    // 嘴与牙
+    ctx.beginPath(); ctx.arc(0, r * 0.22, r * 0.42, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = Math.max(2, r * 0.09); ctx.stroke();
+    ctx.fillStyle = '#fff';
+    for (const fx of [-0.28, -0.09, 0.1, 0.29]) {
+      ctx.beginPath();
+      ctx.moveTo(fx * r - r * 0.07, r * 0.3);
+      ctx.lineTo(fx * r, r * 0.52);
+      ctx.lineTo(fx * r + r * 0.07, r * 0.3);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 年兽王标记
+    if (m.type === 'boss') {
+      ctx.fillStyle = 'rgba(255,235,160,.95)';
+      ctx.font = 'bold 26px "PingFang SC", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('王', 0, -r * 0.35);
+      ctx.textBaseline = 'alphabetic';
+    }
+
+    // 血条
+    if (m.type === 'boss' || m.hp < m.hpMax) {
+      const w = r * 1.8, h = 5;
+      const bx = -w / 2, by = -r - 16;
+      ctx.fillStyle = 'rgba(0,0,0,.45)';
+      ctx.fillRect(bx, by, w, h);
+      ctx.fillStyle = m.type === 'boss' ? '#ff5a3c' : '#9df0a8';
+      ctx.fillRect(bx, by, w * Math.max(0, Math.min(1, m.hp / m.hpMax)), h);
+    }
+    ctx.restore();
+  }
+
+  function drawProjectile(p) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(Math.atan2(p.vy, p.vx));
+    ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,180,60,.28)'; ctx.fill();
+    roundRect(-10, -5, 20, 10, 4);
+    ctx.fillStyle = '#e74c3c'; ctx.fill();
+    ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath(); ctx.arc(-13, 0, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffe27a'; ctx.fill();
+    ctx.restore();
+  }
+
+  function drawEffects() {
+    for (const q of particles) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, q.life * 2.2));
+      ctx.fillStyle = q.color;
+      ctx.beginPath(); ctx.arc(q.x, q.y, 4, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    for (const f of floats) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, f.life));
+      ctx.font = 'bold 20px "PingFang SC", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = f.color; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 4;
+      ctx.strokeText(f.text, f.x, f.y); ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawWaveBanner() {
+    if (waveBanner <= 0 || state === 'title') return;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, waveBanner * 1.4);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = 'bold 44px "PingFang SC", sans-serif';
+    ctx.fillStyle = 'rgba(0,0,0,.5)';
+    ctx.fillText('第 ' + wave + ' 波' + (wave % 5 === 0 ? ' · 年兽王来了！' : ''), VW / 2 + 3, VH * 0.28 + 3);
+    ctx.fillStyle = wave % 5 === 0 ? '#ff8a5a' : '#ffe9a8';
+    ctx.fillText('第 ' + wave + ' 波' + (wave % 5 === 0 ? ' · 年兽王来了！' : ''), VW / 2, VH * 0.28);
+    ctx.restore();
+  }
+
+  function drawCountdown() {
+    if (state !== 'countdown') return;
+    const n = Math.max(1, Math.ceil(countdown));
+    ctx.save();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = 'bold 96px sans-serif';
+    ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillText(String(n), VW / 2 + 4, VH / 2 + 4);
+    ctx.fillStyle = '#ffe9a8'; ctx.fillText(String(n), VW / 2, VH / 2);
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    ctx.fillText('守住年货摊！', VW / 2, VH / 2 + 78);
+    ctx.restore();
+  }
+
+  function render(now) {
+    const t = now / 1000;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const sx = (Math.random() - 0.5) * shake * 14;
+    const sy = (Math.random() - 0.5) * shake * 14;
+    ctx.setTransform(dpr * scale, 0, 0, dpr * scale, (offsetX + sx) * dpr, (offsetY + sy) * dpr);
+
+    drawBackground(t);
+    drawHome();
+    for (const m of monsters) drawMonster(m);
+    for (const p of projectiles) drawProjectile(p);
+    for (const f of frogs) drawFrog(f);
+    drawEffects();
+    drawWaveBanner();
+    drawCountdown();
+  }
+
+  // ---------- 主循环 ----------
+  function frame(now) {
+    if (!lastTime) lastTime = now;
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    pollGamepads();
+    update(dt);
+    render(now);
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- 测试钩子 ----------
+  window.__nianshou = {
+    state: () => state,
+    wave: () => wave,
+    homeHP: () => homeHP,
+    scores: () => scores.slice(),
+    frogs: () => frogs.map(f => ({ bound: f.bound, control: f.control, padIndex: f.padIndex, angle: f.angle, x: f.x, y: f.y, dmg: f.dmg, rate: f.rate, shots: f.shots })),
+    monsters: () => monsters.map(m => ({ type: m.type, x: m.x, y: m.y, hp: m.hp, hpMax: m.hpMax, r: m.r })),
+    projectiles: () => projectiles.length,
+    bindFrog: (idx, control, padIndex) => bindFrog(frogs[idx], control, padIndex == null ? -1 : padIndex),
+    aim: (idx, x, y) => { frogs[idx].angle = Math.atan2(y - frogs[idx].y, x - frogs[idx].x); },
+    spawn: (type, x, y, hp) => { spawnMonster(type); const m = monsters[monsters.length - 1]; if (x != null) m.x = x; if (y != null) m.y = y; if (hp != null) { m.hp = hp; m.hpMax = hp; } return m; },
+    hurtHome: (d) => { homeHP -= d; updateHud(); },
+    skipCountdown: () => { if (state === 'countdown') countdown = 0.0001; },
+    fire: (idx) => tryFire(frogs[idx])
+  };
+
+  showTitle();
+  updateHud();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

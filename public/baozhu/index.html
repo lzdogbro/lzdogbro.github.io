@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>爆竹大作战 · 双人炸弹人对战</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: #071a22;
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    color: #fff; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+  }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #hud {
+    position: fixed; top: 0; left: 0; right: 0; padding: 12px 18px;
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+    pointer-events: none; z-index: 10;
+  }
+  .hud-left { display: flex; flex-direction: column; gap: 6px; }
+  .hud-title { font-size: 18px; font-weight: 800; letter-spacing: 1px; text-shadow: 0 2px 8px rgba(0,0,0,.5); }
+  #backLink { pointer-events: auto; color: rgba(255,255,255,.75); font-size: 13px; text-decoration: none; }
+  #backLink:hover { color: #fff; text-decoration: underline; }
+  .hud-scores { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+  .pcard {
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(0,0,0,.38); border: 1px solid rgba(255,255,255,.16);
+    border-radius: 999px; padding: 6px 14px; font-size: 13px; backdrop-filter: blur(6px);
+  }
+  .pcard.p1 { border-color: rgba(120,230,140,.5); }
+  .pcard.p2 { border-color: rgba(120,190,255,.5); }
+  .pname { color: #ffd76e; font-weight: 700; }
+  .pstate { color: rgba(255,255,255,.72); }
+  .ppts { font-weight: 800; font-size: 15px; min-width: 28px; text-align: right; }
+  #footer {
+    position: fixed; bottom: 8px; left: 0; right: 0; text-align: center;
+    font-size: 13px; color: rgba(255,255,255,.72); letter-spacing: 3px;
+    pointer-events: none; z-index: 10; text-shadow: 0 1px 6px rgba(0,0,0,.6);
+  }
+  .overlay {
+    position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
+    background: rgba(4,14,20,.58); backdrop-filter: blur(4px); padding: 20px;
+  }
+  .overlay.hidden { display: none; }
+  .panel {
+    max-width: 660px; width: 100%; max-height: 90vh; overflow: auto;
+    background: linear-gradient(180deg, rgba(20,46,54,.96), rgba(12,30,38,.96));
+    border: 2px solid rgba(255,215,110,.45); border-radius: 22px; padding: 28px 30px;
+    text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,.5);
+  }
+  .panel h1 { margin: 0 0 8px; font-size: 34px; letter-spacing: 2px; color: #ffe9a8; }
+  .tagline { margin: 0 0 16px; color: rgba(255,255,255,.78); font-size: 14px; }
+  .rules { list-style: none; padding: 0; margin: 0 0 16px; display: flex; flex-direction: column; gap: 10px; text-align: left; font-size: 14px; line-height: 1.65; color: rgba(255,255,255,.92); }
+  .rules li { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 9px 14px; }
+  kbd {
+    display: inline-block; padding: 1px 7px; border-radius: 6px;
+    background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.25);
+    font-size: 12px; font-family: inherit; margin: 0 1px;
+  }
+  .hint { margin: 12px 0 0; color: #ffd76e; font-size: 14px; font-weight: 600; }
+  .scores { font-size: 16px; margin: 10px 0 4px; }
+  .btn {
+    margin-top: 18px; padding: 10px 30px; font-size: 16px; font-weight: 700;
+    color: #1c2b13; background: linear-gradient(180deg, #ffe07a, #f5c518);
+    border: 0; border-radius: 999px; cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0,0,0,.35); font-family: inherit;
+  }
+  .btn:hover { filter: brightness(1.06); }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="hud-left">
+    <div class="hud-title">🎆 爆竹大作战</div>
+    <a id="backLink" href="/">← 返回个人主页</a>
+  </div>
+  <div class="hud-scores">
+    <div class="pcard p1" id="p1card"><span class="pname">玩家 1</span><span class="pstate">绿蛙</span><span class="ppts">胜场 0</span></div>
+    <div class="pcard p2" id="p2card"><span class="pname">玩家 2</span><span class="pstate">蓝蛙</span><span class="ppts">胜场 0</span></div>
+  </div>
+</div>
+
+<div id="overlay" class="overlay"></div>
+<footer id="footer">赵宁开发</footer>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- 基本参数 ----------
+  const VW = 1280, VH = 800;
+  const COLS = 15, ROWS = 11, TILE = 60;
+  const BX = Math.round((VW - COLS * TILE) / 2); // 190
+  const BY = 80;
+  const EMPTY = 0, WALL = 1, BOX = 2;
+  const FUSE = 2.1;
+
+  // ---------- DOM ----------
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const overlayEl = document.getElementById('overlay');
+  const pCards = [document.getElementById('p1card'), document.getElementById('p2card')];
+
+  let dpr = 1, scale = 1, offsetX = 0, offsetY = 0;
+  function resize() {
+    const w = window.innerWidth, h = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    scale = Math.min(w / VW, h / VH);
+    offsetX = (w - VW * scale) / 2;
+    offsetY = (h - VH * scale) / 2;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // ---------- 状态 ----------
+  let grid = [];
+  let players = [];
+  let bombs = [];
+  let powerups = [];
+  let blastCells = new Map(); // "x,y" -> 剩余时间
+  let particles = [];
+  let floats = [];
+  let state = 'title'; // title | countdown | playing | roundOver
+  let countdown = 0;
+  let roundWins = [0, 0];
+  let lastTime = 0;
+  let shake = 0;
+  const keys = new Set();
+  const prevPadA = new Map();
+
+  function inBounds(x, y) { return x >= 0 && y >= 0 && x < COLS && y < ROWS; }
+  function cellCenter(x, y) { return { x: BX + (x + 0.5) * TILE, y: BY + (y + 0.5) * TILE }; }
+
+  // ---------- 初始化 ----------
+  function newGrid() {
+    grid = [];
+    for (let y = 0; y < ROWS; y++) {
+      const row = [];
+      for (let x = 0; x < COLS; x++) {
+        let t = EMPTY;
+        if (x === 0 || y === 0 || x === COLS - 1 || y === ROWS - 1) t = WALL;
+        else if (x % 2 === 0 && y % 2 === 0) t = WALL;
+        row.push(t);
+      }
+      grid.push(row);
+    }
+    const safe = new Set(['1,1', '2,1', '1,2', '13,9', '12,9', '13,8', '11,9', '13,7']);
+    for (let y = 1; y < ROWS - 1; y++) {
+      for (let x = 1; x < COLS - 1; x++) {
+        if (grid[y][x] === EMPTY && !safe.has(x + ',' + y) && Math.random() < 0.72) grid[y][x] = BOX;
+      }
+    }
+  }
+
+  function makePlayer(i) {
+    const spawn = i === 0 ? { x: 1, y: 1 } : { x: 13, y: 9 };
+    return {
+      index: i, x: spawn.x, y: spawn.y, tx: spawn.x, ty: spawn.y,
+      moving: false, progress: 0,
+      stepTime: 0.14, bombMax: 1, bombActive: 0, range: 2, alive: true,
+      dir: { x: 0, y: 1 }
+    };
+  }
+
+  function startRound() {
+    newGrid();
+    players = [makePlayer(0), makePlayer(1)];
+    bombs = [];
+    powerups = [];
+    blastCells = new Map();
+    particles = [];
+    floats = [];
+    countdown = 3;
+    state = 'countdown';
+    overlayEl.classList.add('hidden');
+    updateHud();
+  }
+
+  // ---------- HUD ----------
+  function updateHud() {
+    if (!players.length) return;
+    pCards.forEach((card, i) => {
+      if (!card) return;
+      const pt = card.querySelector('.ppts');
+      if (pt) pt.textContent = '胜场 ' + roundWins[i];
+    });
+  }
+
+  // ---------- 弹层 ----------
+  function showTitle() {
+    overlayEl.innerHTML =
+      '<div class="panel">' +
+        '<h1>🎆 爆竹大作战</h1>' +
+        '<p class="tagline">双人炸弹人对战 · 键盘 / 手柄 / 双手柄</p>' +
+        '<ul class="rules">' +
+          '<li><b>玩家 1（绿蛙）</b>：<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动，<kbd>空格</kbd> 放爆竹；手柄 1：左摇杆移动 + <kbd>A</kbd></li>' +
+          '<li><b>玩家 2（蓝蛙）</b>：<kbd>方向键</kbd> 移动，<kbd>回车</kbd> 放爆竹；手柄 2：左摇杆移动 + <kbd>A</kbd></li>' +
+          '<li><b>玩法</b>：炸开年货箱会掉道具——🧨 加爆竹、🔥 加火力、⚡ 加速；把对方炸飞就赢一局。小心别炸到自己！</li>' +
+        '</ul>' +
+        '<p class="hint">按 <kbd>空格</kbd> / <kbd>回车</kbd> 或 手柄 <kbd>A</kbd> 开始</p>' +
+        '<button id="startBtn" class="btn" type="button">开始游戏</button>' +
+      '</div>';
+    overlayEl.classList.remove('hidden');
+    const btn = document.getElementById('startBtn');
+    if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); startRound(); });
+  }
+
+  function showRoundOver(winner) {
+    const w1 = roundWins[0], w2 = roundWins[1];
+    let title;
+    if (winner === 0) title = '🎉 玩家 1 获胜！';
+    else if (winner === 1) title = '🎉 玩家 2 获胜！';
+    else title = '💥 同归于尽，平局！';
+    overlayEl.innerHTML =
+      '<div class="panel">' +
+        '<h1>' + title + '</h1>' +
+        '<p class="tagline">胜场：玩家 1 <b>' + w1 + '</b> ： <b>' + w2 + '</b> 玩家 2</p>' +
+        '<button id="againBtn" class="btn" type="button">再来一局</button>' +
+        '<p class="hint">也可按 <kbd>空格</kbd> / <kbd>回车</kbd> 或 手柄 <kbd>A</kbd> 重开</p>' +
+      '</div>';
+    overlayEl.classList.remove('hidden');
+    const btn = document.getElementById('againBtn');
+    if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); startRound(); });
+  }
+
+  // ---------- 移动 ----------
+  function playerCell(p) {
+    if (p.moving && p.progress >= 0.5) return { x: p.tx, y: p.ty };
+    return { x: p.x, y: p.y };
+  }
+  function playerPos(p) {
+    const c0 = cellCenter(p.x, p.y);
+    if (!p.moving) return c0;
+    const c1 = cellCenter(p.tx, p.ty);
+    const t = Math.max(0, Math.min(1, p.progress));
+    return { x: c0.x + (c1.x - c0.x) * t, y: c0.y + (c1.y - c0.y) * t };
+  }
+  function canWalk(x, y) {
+    if (!inBounds(x, y)) return false;
+    if (grid[y][x] !== EMPTY) return false;
+    if (bombs.some(b => b.x === x && b.y === y)) return false;
+    return true;
+  }
+
+  function padDir(i) {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    const gp = pads && pads[i];
+    if (!gp) return null;
+    const d = gp.buttons || [];
+    let dx = 0, dy = 0;
+    if (d[12] && (d[12].pressed || d[12].value > 0.5)) dy = -1;
+    else if (d[13] && (d[13].pressed || d[13].value > 0.5)) dy = 1;
+    if (d[14] && (d[14].pressed || d[14].value > 0.5)) dx = -1;
+    else if (d[15] && (d[15].pressed || d[15].value > 0.5)) dx = 1;
+    if (dx || dy) return { x: dx, y: dy };
+    const ax = (gp.axes && gp.axes[0]) || 0;
+    const ay = (gp.axes && gp.axes[1]) || 0;
+    if (Math.abs(ax) > 0.35 || Math.abs(ay) > 0.35) {
+      if (Math.abs(ax) >= Math.abs(ay)) return { x: ax > 0 ? 1 : -1, y: 0 };
+      return { x: 0, y: ay > 0 ? 1 : -1 };
+    }
+    return null;
+  }
+
+  function inputDir(i) {
+    const pd = padDir(i);
+    if (pd) return pd;
+    let dx = 0, dy = 0;
+    if (i === 0) {
+      if (keys.has('KeyA')) dx = -1; else if (keys.has('KeyD')) dx = 1;
+      if (keys.has('KeyW')) dy = -1; else if (keys.has('KeyS')) dy = 1;
+    } else {
+      if (keys.has('ArrowLeft')) dx = -1; else if (keys.has('ArrowRight')) dx = 1;
+      if (keys.has('ArrowUp')) dy = -1; else if (keys.has('ArrowDown')) dy = 1;
+    }
+    if (dx && dy) dy = 0;
+    if (!dx && !dy) return null;
+    return { x: dx, y: dy };
+  }
+
+  // ---------- 放置/爆炸 ----------
+  function dropBomb(i) {
+    if (state !== 'playing') return;
+    const p = players[i];
+    if (!p || !p.alive) return;
+    if (p.bombActive >= p.bombMax) return;
+    const cell = playerCell(p);
+    if (bombs.some(b => b.x === cell.x && b.y === cell.y)) return;
+    bombs.push({ x: cell.x, y: cell.y, timer: FUSE, range: p.range, owner: i, done: false });
+    p.bombActive++;
+  }
+
+  function addBlast(x, y) { blastCells.set(x + ',' + y, 0.45); }
+
+  function explodeBomb(bomb) {
+    if (bomb.done) return;
+    bomb.done = true;
+    const idx = bombs.indexOf(bomb);
+    if (idx >= 0) bombs.splice(idx, 1);
+    const owner = players[bomb.owner];
+    if (owner) owner.bombActive = Math.max(0, owner.bombActive - 1);
+
+    const cells = [{ x: bomb.x, y: bomb.y }];
+    const hitBoxes = [];
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    for (const [dx, dy] of dirs) {
+      for (let k = 1; k <= bomb.range; k++) {
+        const nx = bomb.x + dx * k, ny = bomb.y + dy * k;
+        if (!inBounds(nx, ny)) break;
+        const g = grid[ny][nx];
+        if (g === WALL) break;
+        cells.push({ x: nx, y: ny });
+        if (g === BOX) {
+          grid[ny][nx] = EMPTY;
+          hitBoxes.push({ x: nx, y: ny });
+          break;
+        }
+        const other = bombs.find(b => b.x === nx && b.y === ny && !b.done);
+        if (other) explodeBomb(other);
+      }
+    }
+    for (const c of cells) addBlast(c.x, c.y);
+    for (const h of hitBoxes) {
+      const cp = cellCenter(h.x, h.y);
+      spawnParticles(cp.x, cp.y, '#e0b072', 9);
+      if (Math.random() < 0.4) {
+        const types = ['bomb', 'fire', 'speed'];
+        powerups.push({ x: h.x, y: h.y, type: types[Math.floor(Math.random() * types.length)], t: 0 });
+      }
+    }
+    const cp = cellCenter(bomb.x, bomb.y);
+    spawnParticles(cp.x, cp.y, '#ffb347', 10);
+    shake = Math.max(shake, 0.18);
+  }
+
+  function spawnParticles(x, y, color, n) {
+    for (let k = 0; k < n; k++) {
+      const a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 220;
+      particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: 0.4 + Math.random() * 0.3, color });
+    }
+  }
+
+  function killPlayer(p) {
+    if (!p.alive) return;
+    p.alive = false;
+    const pos = playerPos(p);
+    spawnParticles(pos.x, pos.y, p.index === 0 ? '#5fd47a' : '#5fb8ff', 16);
+    floats.push({ x: pos.x, y: pos.y - 10, text: '💥', life: 1.0, color: '#ffd76e' });
+  }
+
+  function endRound(winner) {
+    state = 'roundOver';
+    if (winner === 0 || winner === 1) roundWins[winner] += 1;
+    updateHud();
+    showRoundOver(winner);
+  }
+
+  // ---------- 更新 ----------
+  function update(dt) {
+    if (shake > 0) shake = Math.max(0, shake - dt);
+
+    if (state === 'countdown') {
+      countdown -= dt;
+      if (countdown <= 0) { state = 'playing'; countdown = 0; }
+    } else if (state === 'playing') {
+      // 玩家移动
+      for (const p of players) {
+        if (!p.alive) continue;
+        if (!p.moving) {
+          const dir = inputDir(p.index);
+          if (dir) {
+            const nx = p.x + dir.x, ny = p.y + dir.y;
+            p.dir = dir;
+            if (canWalk(nx, ny)) {
+              p.tx = nx; p.ty = ny; p.moving = true; p.progress = 0;
+            }
+          }
+        } else {
+          p.progress += dt / p.stepTime;
+          if (p.progress >= 1) {
+            p.x = p.tx; p.y = p.ty; p.moving = false; p.progress = 0;
+          }
+        }
+      }
+
+      // 爆竹计时
+      for (const b of bombs.slice()) {
+        b.timer -= dt;
+        if (b.timer <= 0) explodeBomb(b);
+      }
+
+      // 火焰衰减
+      for (const [key, life] of blastCells) {
+        const nl = life - dt;
+        if (nl <= 0) blastCells.delete(key); else blastCells.set(key, nl);
+      }
+
+      // 火焰伤害
+      for (const p of players) {
+        if (!p.alive) continue;
+        const c = playerCell(p);
+        if (blastCells.has(c.x + ',' + c.y)) killPlayer(p);
+      }
+
+      // 拾取道具
+      for (let k = powerups.length - 1; k >= 0; k--) {
+        const pu = powerups[k];
+        for (const p of players) {
+          if (!p.alive) continue;
+          const c = playerCell(p);
+          if (c.x === pu.x && c.y === pu.y) {
+            if (pu.type === 'bomb') p.bombMax++;
+            else if (pu.type === 'fire') p.range++;
+            else if (pu.type === 'speed') p.stepTime = Math.max(0.08, p.stepTime * 0.86);
+            const cp = cellCenter(pu.x, pu.y);
+            floats.push({ x: cp.x, y: cp.y - 10, text: pu.type === 'bomb' ? '🧨 +1' : (pu.type === 'fire' ? '🔥 +1' : '⚡ 加速'), life: 1.0, color: '#ffe9a8' });
+            spawnParticles(cp.x, cp.y, '#ffd76e', 8);
+            powerups.splice(k, 1);
+            break;
+          }
+        }
+      }
+
+      // 分出胜负
+      const alive = players.filter(p => p.alive);
+      if (alive.length <= 1) endRound(alive.length === 1 ? alive[0].index : -1);
+    }
+
+    // 粒子 / 飘字（所有状态都更新）
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const q = particles[i];
+      q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 420 * dt; q.life -= dt;
+      if (q.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = floats.length - 1; i >= 0; i--) {
+      const f = floats[i];
+      f.y -= 34 * dt; f.life -= dt;
+      if (f.life <= 0) floats.splice(i, 1);
+    }
+    for (const pu of powerups) pu.t += dt;
+  }
+
+  // ---------- 输入事件 ----------
+  window.addEventListener('keydown', (e) => {
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'NumpadEnter'].includes(e.code)) e.preventDefault();
+    if (e.repeat) return;
+    keys.add(e.code);
+    if (e.code === 'Space') {
+      if (state === 'title' || state === 'roundOver') startRound();
+      else if (state === 'playing') dropBomb(0);
+    } else if (e.code === 'Enter' || e.code === 'NumpadEnter') {
+      if (state === 'title' || state === 'roundOver') startRound();
+      else if (state === 'playing') dropBomb(1);
+    }
+  });
+  window.addEventListener('keyup', (e) => keys.delete(e.code));
+  window.addEventListener('blur', () => keys.clear());
+
+  function pollGamepads() {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    if (!pads) return;
+    for (let i = 0; i < pads.length; i++) {
+      const gp = pads[i];
+      if (!gp) { prevPadA.delete(i); continue; }
+      const aBtn = gp.buttons && gp.buttons[0];
+      const aPressed = !!(aBtn && (aBtn.pressed || aBtn.value > 0.5));
+      const was = prevPadA.get(i) || false;
+      prevPadA.set(i, aPressed);
+      if (aPressed && !was) {
+        if (state === 'title' || state === 'roundOver') startRound();
+        else if (state === 'playing' && i <= 1) dropBomb(i);
+      }
+    }
+  }
+
+  // ---------- 绘制辅助 ----------
+  function roundRect(x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  function drawBackground() {
+    const g = ctx.createLinearGradient(0, 0, 0, VH);
+    g.addColorStop(0, '#0d2b3e');
+    g.addColorStop(0.55, '#123f47');
+    g.addColorStop(1, '#1f5a3f');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, VW, VH);
+    const rg = ctx.createRadialGradient(VW * 0.5, VH * 0.42, 40, VW * 0.5, VH * 0.42, 600);
+    rg.addColorStop(0, 'rgba(255,214,102,0.14)');
+    rg.addColorStop(1, 'rgba(255,214,102,0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, VW, VH);
+  }
+
+  function drawBoard() {
+    // 地板
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const px = BX + x * TILE, py = BY + y * TILE;
+        const t = grid[y][x];
+        if (t === WALL) {
+          roundRect(px + 3, py + 3, TILE - 6, TILE - 6, 10);
+          const g = ctx.createLinearGradient(px, py, px, py + TILE);
+          g.addColorStop(0, '#c0392b'); g.addColorStop(1, '#7d2018');
+          ctx.fillStyle = g; ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,215,110,.55)'; ctx.stroke();
+          ctx.fillStyle = 'rgba(255,215,110,.85)';
+          ctx.font = 'bold 22px "PingFang SC", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('福', px + TILE / 2, py + TILE / 2 + 1);
+          ctx.textBaseline = 'alphabetic';
+        } else if (t === BOX) {
+          roundRect(px + 3, py + 3, TILE - 6, TILE - 6, 8);
+          const g = ctx.createLinearGradient(px, py, px, py + TILE);
+          g.addColorStop(0, '#c9955a'); g.addColorStop(1, '#8f5f31');
+          ctx.fillStyle = g; ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(60,35,10,.6)'; ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(px + 8, py + 8); ctx.lineTo(px + TILE - 8, py + TILE - 8); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(px + TILE - 8, py + 8); ctx.lineTo(px + 8, py + TILE - 8); ctx.stroke();
+          ctx.fillStyle = 'rgba(255,240,200,.85)';
+          ctx.font = 'bold 20px "PingFang SC", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('年', px + TILE / 2, py + TILE / 2 + 1);
+          ctx.textBaseline = 'alphabetic';
+        } else {
+          ctx.fillStyle = ((x + y) % 2 === 0) ? '#14483e' : '#113f36';
+          ctx.fillRect(px, py, TILE, TILE);
+          ctx.strokeStyle = 'rgba(255,255,255,.04)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(px + 0.5, py + 0.5, TILE - 1, TILE - 1);
+        }
+      }
+    }
+  }
+
+  function drawPowerups() {
+    for (const pu of powerups) {
+      const cp = cellCenter(pu.x, pu.y);
+      const pulse = 1 + Math.sin(pu.t * 6) * 0.06;
+      ctx.save();
+      ctx.translate(cp.x, cp.y);
+      ctx.scale(pulse, pulse);
+      ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(20,20,30,.75)'; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = '#ffd76e'; ctx.stroke();
+      ctx.font = '24px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(pu.type === 'bomb' ? '🧨' : (pu.type === 'fire' ? '🔥' : '⚡'), 0, 2);
+      ctx.restore();
+      ctx.textBaseline = 'alphabetic';
+    }
+  }
+
+  function drawBombs() {
+    for (const b of bombs) {
+      const cp = cellCenter(b.x, b.y);
+      const pulse = 1 + Math.sin(b.timer * 22) * 0.07;
+      const r = 19 * pulse;
+      ctx.save();
+      ctx.beginPath(); ctx.arc(cp.x, cp.y + 4, r + 3, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill();
+      const g = ctx.createRadialGradient(cp.x - 6, cp.y - 7, 3, cp.x, cp.y, r);
+      g.addColorStop(0, '#ff8a6a'); g.addColorStop(0.45, '#d6342c'); g.addColorStop(1, '#6e1a14');
+      ctx.beginPath(); ctx.arc(cp.x, cp.y, r, 0, Math.PI * 2);
+      ctx.fillStyle = g; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.stroke();
+      // 引信火花
+      const sp = Math.sin(b.timer * 40);
+      ctx.fillStyle = '#ffe27a';
+      ctx.beginPath(); ctx.arc(cp.x + 2, cp.y - r - 6 + sp * 2, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ffe27a';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(cp.x + 2, cp.y - r + 1); ctx.quadraticCurveTo(cp.x + 8, cp.y - r - 6, cp.x + 2, cp.y - r - 10); ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawBlasts() {
+    for (const [key] of blastCells) {
+      const parts = key.split(',');
+      const x = parseInt(parts[0], 10), y = parseInt(parts[1], 10);
+      const px = BX + x * TILE, py = BY + y * TILE;
+      const g = ctx.createRadialGradient(px + TILE / 2, py + TILE / 2, 4, px + TILE / 2, py + TILE / 2, TILE * 0.62);
+      g.addColorStop(0, 'rgba(255,250,200,.98)');
+      g.addColorStop(0.45, 'rgba(255,180,60,.9)');
+      g.addColorStop(1, 'rgba(255,90,20,0)');
+      ctx.fillStyle = g;
+      roundRect(px + 2, py + 2, TILE - 4, TILE - 4, 12);
+      ctx.fill();
+    }
+  }
+
+  function drawFrog(p) {
+    if (!p.alive) return;
+    const pos = playerPos(p);
+    const isP1 = p.index === 0;
+    ctx.save();
+    ctx.translate(pos.x, pos.y);
+    // 阴影
+    ctx.beginPath(); ctx.ellipse(0, 14, 22, 9, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fill();
+    ctx.rotate(p.dir.x === 1 ? 0 : (p.dir.x === -1 ? Math.PI : (p.dir.y === -1 ? -Math.PI / 2 : Math.PI / 2)));
+    // 身体
+    const g = ctx.createRadialGradient(-6, -6, 3, 0, 0, 26);
+    if (isP1) { g.addColorStop(0, '#9df0a8'); g.addColorStop(0.6, '#3fbf63'); g.addColorStop(1, '#1e7a3d'); }
+    else { g.addColorStop(0, '#a8d9ff'); g.addColorStop(0.6, '#3a9de8'); g.addColorStop(1, '#1a5f9e'); }
+    ctx.beginPath(); ctx.ellipse(0, 0, 25, 20, 0, 0, Math.PI * 2);
+    ctx.fillStyle = g; ctx.fill();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.stroke();
+    // 肚子
+    ctx.beginPath(); ctx.ellipse(2, 6, 15, 10, 0, 0, Math.PI * 2);
+    ctx.fillStyle = isP1 ? '#c9f7d0' : '#cfe9ff'; ctx.fill();
+    // 眼睛（朝前）
+    for (const sy of [-1, 1]) {
+      ctx.beginPath(); ctx.arc(9, sy * 12, 7.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#f4ffe9'; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(12, sy * 12, 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = '#1b1b1b'; ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawEffects() {
+    for (const q of particles) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, q.life * 2.2));
+      ctx.fillStyle = q.color;
+      ctx.beginPath(); ctx.arc(q.x, q.y, 4, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    for (const f of floats) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, f.life));
+      ctx.font = 'bold 20px "PingFang SC", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = f.color; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 4;
+      ctx.strokeText(f.text, f.x, f.y); ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawCountdown() {
+    if (state !== 'countdown') return;
+    const n = Math.max(1, Math.ceil(countdown));
+    ctx.save();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = 'bold 96px sans-serif';
+    ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillText(String(n), VW / 2 + 4, VH / 2 + 4);
+    ctx.fillStyle = '#ffe9a8'; ctx.fillText(String(n), VW / 2, VH / 2);
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    ctx.fillText('准备开炸！', VW / 2, VH / 2 + 78);
+    ctx.restore();
+  }
+
+  function render() {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const sx = (Math.random() - 0.5) * shake * 14;
+    const sy = (Math.random() - 0.5) * shake * 14;
+    ctx.setTransform(dpr * scale, 0, 0, dpr * scale, (offsetX + sx) * dpr, (offsetY + sy) * dpr);
+
+    drawBackground();
+    if (state !== 'title' && grid.length) {
+      drawBoard();
+      drawPowerups();
+      drawBombs();
+      drawBlasts();
+      for (const p of players) drawFrog(p);
+    }
+    drawEffects();
+    drawCountdown();
+  }
+
+  // ---------- 主循环 ----------
+  function frame(now) {
+    if (!lastTime) lastTime = now;
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    pollGamepads();
+    update(dt);
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- 测试钩子 ----------
+  window.__baozhu = {
+    state: () => state,
+    players: () => players.map(p => ({ x: p.x, y: p.y, tx: p.tx, ty: p.ty, moving: p.moving, progress: p.progress, alive: p.alive, bombMax: p.bombMax, bombActive: p.bombActive, range: p.range, stepTime: p.stepTime })),
+    grid: () => grid.map(r => r.slice()),
+    bombs: () => bombs.map(b => ({ x: b.x, y: b.y, timer: b.timer, owner: b.owner, range: b.range })),
+    powerups: () => powerups.map(p => ({ x: p.x, y: p.y, type: p.type })),
+    roundWins: () => roundWins.slice(),
+    start: () => { if (state === 'title' || state === 'roundOver') startRound(); },
+    drop: (i) => dropBomb(i),
+    setPos: (i, x, y) => { const p = players[i]; p.x = x; p.y = y; p.tx = x; p.ty = y; p.moving = false; p.progress = 0; },
+    setCell: (x, y, t) => { grid[y][x] = t; },
+    kill: (i) => killPlayer(players[i]),
+    explodeAt: (x, y, range, owner) => { bombs.push({ x, y, timer: 0.01, range: range || 1, owner: owner == null ? -1 : owner, done: false }); },
+    setBombMax: (i, n) => { players[i].bombMax = n; },
+    skipCountdown: () => { if (state === 'countdown') countdown = 0.0001; }
+  };
+
+  showTitle();
+  updateHud();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

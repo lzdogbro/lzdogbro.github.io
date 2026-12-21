@@ -7,7 +7,13 @@ hero:
   text: "Full-stack Developer<br>Kids' Programming Teacher<br>Amateur Radio Enthusiast"
   actions:
     - theme: brand
-      text: 🎮 Play "Lai Gua Tosses Stone Eggs"
+      text: 🎆 Firecracker Battle
+      link: /baozhu/
+    - theme: brand
+      text: 🧧 Nian Monster Defense
+      link: /nianshou/
+    - theme: brand
+      text: 🐸 Lai Gua Tosses Stone Eggs
       link: /lai-gua/
     - theme: alt
       text: GitHub
