@@ -38,6 +38,9 @@ features:
   - title: "💻 Pineapple OJ Online Judge"
     details: An online judge built on <a href="https://github.com/HimitZH/HOJ">HimitZH/HOJ</a>, now open for registration. The code is open source in my <a href="https://github.com/lzdogbro/BROJ">GitHub repository</a> — come solve problems, chat and contribute! Visit <a href="https://oj.lzdogbro.top">oj.lzdogbro.top</a> to start solving.
     link: /en/broj
+  - title: "🧩 Pineapple Workshop"
+    details: A Scratch creative community for kids — browse projects, create online, and join coding contests. Accounts are shared with Pineapple OJ. Visit <a href="https://scratch.lzdogbro.top">scratch.lzdogbro.top</a> to see what kids are making.
+    link: https://scratch.lzdogbro.top
   - title: "⌨️ Pineapple Typing Game"
     details: A little typing-practice tool made for kids, to make learning to type fun. Visit <a href="https://type.lzdogbro.top">type.lzdogbro.top</a> to test your speed.
     link: /en/typegame

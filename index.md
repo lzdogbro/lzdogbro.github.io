@@ -38,6 +38,9 @@ features:
   - title: "💻 菠萝 OJ 在线判题系统"
     details: 基于 <a href="https://github.com/HimitZH/HOJ">HimitZH/HOJ</a> 搭建的 OJ 网站，现已开放注册。代码开源在我的 <a href="https://github.com/lzdogbro/BROJ">GitHub 仓库</a> 中，欢迎来刷题、交流、贡献！访问 <a href="https://oj.lzdogbro.top">oj.lzdogbro.top</a> 开始刷题。
     link: /broj
+  - title: "🧩 菠萝工坊"
+    details: 孩子们用 Scratch 创作的作品社区，可以浏览作品、在线创作、参加编程赛事。账号与菠萝 OJ 互通。访问 <a href="https://scratch.lzdogbro.top">scratch.lzdogbro.top</a> 看看大家的作品。
+    link: https://scratch.lzdogbro.top
   - title: "⌨️ 菠萝打字游戏"
     details: 为孩子们设计的打字练习小工具，让学打字变得有趣。访问 <a href="https://type.lzdogbro.top">type.lzdogbro.top</a> 来试试手速吧。
     link: /typegame
